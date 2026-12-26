@@ -18,11 +18,12 @@ This repository (`PREET-2.0`) distributes ready-to-run installers for every supp
 
 | Folder / File | What It Contains |
 | :--- | :--- |
-| [`macOS/`](macOS/) | Dedicated `.dmg` & `.pkg` installers for **Apple Silicon** (`arm64`) and **Intel** (`x86_64`) Macs. |
-| [`Windows/`](Windows/) | Self-contained **Windows 10/11** setup `.zip`, `.cmd` launchers, and optional `.NET 8` native agent scripts. |
-| [`Linux/`](Linux/) | Portable **Linux** `.tar.gz` bundle + `systemd` user service template (`preet-agent.service`). |
-| [`Android/`](Android/) | Native **SONAM** Android companion installer (`HJ-SONAM-Android-2.0.0.apk`, Android 8.0+). |
-| [`PREET-Guide/`](PREET-Guide/README.md) | Complete product overview, routing lifecycle, voice commands, and OS troubleshooting guide. |
+| [`PREET-2.0/`](PREET-2.0/) | **All-in-One Package Folder** containing `macOS/`, `Windows/`, `Linux/`, `Android/`, `iOS-iPadOS/`, and `PREET-Guide/` together in one place. |
+| [`PREET-2.0/macOS/`](PREET-2.0/macOS/) | Dedicated `.dmg` & `.pkg` installers for **Apple Silicon** (`arm64`) and **Intel** (`x86_64`) Macs. |
+| [`PREET-2.0/Windows/`](PREET-2.0/Windows/) | Self-contained **Windows 10/11** setup `.zip`, `.cmd` launchers, and optional `.NET 8` native agent scripts. |
+| [`PREET-2.0/Linux/`](PREET-2.0/Linux/) | Portable **Linux** `.tar.gz` bundle + `systemd` user service template (`preet-agent.service`). |
+| [`PREET-2.0/Android/`](PREET-2.0/Android/) | Native **SONAM** Android companion installer (`HJ-SONAM-Android-2.0.0.apk`, Android 8.0+). |
+| [`PREET-2.0/PREET-Guide/`](PREET-2.0/PREET-Guide/README.md) | Complete product overview, routing lifecycle, voice commands, and OS troubleshooting guide. |
 | [`assets/images/`](assets/images/) | Visual architecture, UI HUD, and routing diagrams used in documentation. |
 
 > **Browse Direct Downloads:** Visit the [**PREET 2.0 Releases Page**](https://github.com/HimanshuJangid555/PREET-2.0/releases) to download installers directly.
@@ -33,11 +34,11 @@ This repository (`PREET-2.0`) distributes ready-to-run installers for every supp
 
 | Platform / Device | Installer Package | Repository Path |
 | :--- | :--- | :--- |
-| **macOS — Apple Silicon (`M1 / M2 / M3 / M4`)** | [**`HJ-PREET-2.0.0-macOS-AppleSilicon.dmg`**](https://github.com/HimanshuJangid555/PREET-2.0/releases/download/v2.0.0/HJ-PREET-2.0.0-macOS-AppleSilicon.dmg) · [`.pkg`](https://github.com/HimanshuJangid555/PREET-2.0/releases/download/v2.0.0/HJ-PREET-2.0.0-macOS-AppleSilicon.pkg) | [`macOS/Apple-Silicon/`](macOS/Apple-Silicon/) |
-| **macOS — Intel (`x86_64`)** | [**`HJ-PREET-2.0.0-macOS-Intel.dmg`**](https://github.com/HimanshuJangid555/PREET-2.0/releases/download/v2.0.0/HJ-PREET-2.0.0-macOS-Intel.dmg) · [`.pkg`](https://github.com/HimanshuJangid555/PREET-2.0/releases/download/v2.0.0/HJ-PREET-2.0.0-macOS-Intel.pkg) | [`macOS/Intel/`](macOS/Intel/) |
-| **Windows 10 / 11 (`64-bit`)** | [**`HJ-PREET-2.0.0-Windows-Setup.zip`**](https://github.com/HimanshuJangid555/PREET-2.0/releases/download/v2.0.0/HJ-PREET-2.0.0-Windows-Setup.zip) | [`Windows/`](Windows/) |
-| **Linux (`x86_64 / arm64`)** | [**`HJ-PREET-2.0.0-Linux.tar.gz`**](https://github.com/HimanshuJangid555/PREET-2.0/releases/download/v2.0.0/HJ-PREET-2.0.0-Linux.tar.gz) | [`Linux/`](Linux/) |
-| **Android Phone (`SONAM 2.0`, Android 8.0+)** | [**`HJ-SONAM-Android-2.0.0.apk`**](https://github.com/HimanshuJangid555/PREET-2.0/releases/download/v2.0.0/HJ-SONAM-Android-2.0.0.apk) | [`Android/`](Android/) |
+| **macOS — Apple Silicon (`M1 / M2 / M3 / M4`)** | [**`HJ-PREET-2.0.0-macOS-AppleSilicon.dmg`**](https://github.com/HimanshuJangid555/PREET-2.0/releases/download/v2.0.0/HJ-PREET-2.0.0-macOS-AppleSilicon.dmg) · [`.pkg`](https://github.com/HimanshuJangid555/PREET-2.0/releases/download/v2.0.0/HJ-PREET-2.0.0-macOS-AppleSilicon.pkg) | [`PREET-2.0/macOS/Apple-Silicon/`](PREET-2.0/macOS/Apple-Silicon/) |
+| **macOS — Intel (`x86_64`)** | [**`HJ-PREET-2.0.0-macOS-Intel.dmg`**](https://github.com/HimanshuJangid555/PREET-2.0/releases/download/v2.0.0/HJ-PREET-2.0.0-macOS-Intel.dmg) · [`.pkg`](https://github.com/HimanshuJangid555/PREET-2.0/releases/download/v2.0.0/HJ-PREET-2.0.0-macOS-Intel.pkg) | [`PREET-2.0/macOS/Intel/`](PREET-2.0/macOS/Intel/) |
+| **Windows 10 / 11 (`64-bit`)** | [**`HJ-PREET-2.0.0-Windows-Setup.zip`**](https://github.com/HimanshuJangid555/PREET-2.0/releases/download/v2.0.0/HJ-PREET-2.0.0-Windows-Setup.zip) | [`PREET-2.0/Windows/`](PREET-2.0/Windows/) |
+| **Linux (`x86_64 / arm64`)** | [**`HJ-PREET-2.0.0-Linux.tar.gz`**](https://github.com/HimanshuJangid555/PREET-2.0/releases/download/v2.0.0/HJ-PREET-2.0.0-Linux.tar.gz) | [`PREET-2.0/Linux/`](PREET-2.0/Linux/) |
+| **Android Phone (`SONAM 2.0`, Android 8.0+)** | [**`HJ-SONAM-Android-2.0.0.apk`**](https://github.com/HimanshuJangid555/PREET-2.0/releases/download/v2.0.0/HJ-SONAM-Android-2.0.0.apk) | [`PREET-2.0/Android/`](PREET-2.0/Android/) |
 
 ### 1. macOS (Apple Silicon & Intel)
 1. Download the matching `.dmg` for your Mac (`AppleSilicon` or `Intel`).
@@ -101,11 +102,11 @@ tar -xzf HJ-PREET-2.0.0-Linux.tar.gz && cd HJ-PREET-2.0.0-Linux
 
 ## Security & Privacy Guarantees
 
-- **Localhost Loopback Default:** PREET Core binds locally by default with zero cloud telemetry.
+- **LAN-Ready Core + Strict Offline Guard:** PREET Core binds cleanly so paired peers on your local Wi-Fi/Hotspot can talk over LAN, while blocking any unauthenticated remote request.
 - **HMAC-SHA256 Authenticated Remote Execution:** Cross-device `/api/v1/remote/execute` requests are signed and verified using a locally generated shared secret.
 - **No Arbitrary Shell Execution:** All natural-language inputs pass through strict schema allowlists (`shared/schemas/capabilities.json`) and risk policies before execution.
 - **Lock-Screen Privacy:** Desktop overlays and continuous mic listening pause immediately when the screen locks.
 
 ---
 
-**Developed by [Himanshu Sharma (HJ)](https://github.com/HimanshuJangid555)** · See [`PREET-Guide/`](PREET-Guide/README.md) for the complete user & troubleshooting handbook.
+**Developed by [Himanshu Sharma (HJ)](https://github.com/HimanshuJangid555)** · See [`PREET-2.0/PREET-Guide/`](PREET-2.0/PREET-Guide/README.md) for the complete user & troubleshooting handbook.
