@@ -63,6 +63,13 @@ if ((Get-Command dotnet -ErrorAction SilentlyContinue) -and (Test-Path (Join-Pat
     Write-Host "Using built-in Python/Win32 automation bridge (no .NET SDK required)."
 }
 
+# Register Windows Firewall rules (best-effort) so SONAM Android can reach PREET Core over Wi-Fi / Hotspot
+try {
+    New-NetFirewallRule -DisplayName "HJ PREET Core (TCP 8765)" -Direction Inbound -Protocol TCP -LocalPort 8765 -Action Allow -Profile Any -ErrorAction SilentlyContinue | Out-Null
+    New-NetFirewallRule -DisplayName "HJ PREET Discovery (UDP 8767)" -Direction Inbound -Protocol UDP -LocalPort 8767 -Action Allow -Profile Any -ErrorAction SilentlyContinue | Out-Null
+    New-NetFirewallRule -DisplayName "HJ PREET Remote (TCP 8766)" -Direction Inbound -Protocol TCP -LocalPort 8766 -Action Allow -Profile Any -ErrorAction SilentlyContinue | Out-Null
+} catch {}
+
 # Register Core auto-start at logon (best-effort without failing non-admin sessions)
 try {
     $TaskActionCore = New-ScheduledTaskAction -Execute $PythonExe -Argument $PyArgs

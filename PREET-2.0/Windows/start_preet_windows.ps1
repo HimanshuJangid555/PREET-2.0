@@ -13,15 +13,28 @@ if (-not (Test-Path (Join-Path $CandidateRoot "core-backend\server.py"))) {
 
 $CorePy = Join-Path $InstallRoot "core-backend\server.py"
 $AgentExe = Join-Path $InstallRoot "device-agents\windows\PreetAgent\bin\Release\net8.0-windows\PreetWindowsAgent.exe"
+$WinFallbackPy = Join-Path $InstallRoot "device-agents\windows\preet_windows_fallback.py"
 
-if (Test-Path $AgentExe) {
-    $AgentAlive = $false
-    try {
-        $ar = Invoke-WebRequest -Uri "http://127.0.0.1:8771/agent/v1/capabilities" -TimeoutSec 1 -UseBasicParsing
-        if ($ar.StatusCode -eq 200) { $AgentAlive = $true }
-    } catch {}
-    if (-not $AgentAlive) {
+$env:PREET_BIND = "0.0.0.0"
+
+$PythonExe = $null
+foreach ($cmd in @("python", "python3", "py")) {
+    $found = Get-Command $cmd -ErrorAction SilentlyContinue
+    if ($found) { $PythonExe = $found.Source; break }
+}
+
+$AgentAlive = $false
+try {
+    $ar = Invoke-WebRequest -Uri "http://127.0.0.1:8771/agent/v1/capabilities" -TimeoutSec 1 -UseBasicParsing
+    if ($ar.StatusCode -eq 200) { $AgentAlive = $true }
+} catch {}
+
+if (-not $AgentAlive) {
+    if (Test-Path $AgentExe) {
         Start-Process -WindowStyle Hidden -FilePath $AgentExe
+    } elseif ($PythonExe -and (Test-Path $WinFallbackPy)) {
+        $WinArg = if ((Split-Path -Leaf $PythonExe) -match "^py(\.exe)?$") { "-3 `"$WinFallbackPy`"" } else { "`"$WinFallbackPy`"" }
+        Start-Process -WindowStyle Hidden -FilePath $PythonExe -ArgumentList $WinArg
     }
 }
 
@@ -32,11 +45,6 @@ try {
 } catch {}
 
 if (-not $AlreadyRunning) {
-    $PythonExe = $null
-    foreach ($cmd in @("python", "python3", "py")) {
-        $found = Get-Command $cmd -ErrorAction SilentlyContinue
-        if ($found) { $PythonExe = $found.Source; break }
-    }
     if ($PythonExe) {
         $CoreArg = if ((Split-Path -Leaf $PythonExe) -match "^py(\.exe)?$") { "-3 `"$CorePy`"" } else { "`"$CorePy`"" }
         Start-Process -WindowStyle Hidden -FilePath $PythonExe -ArgumentList $CoreArg
