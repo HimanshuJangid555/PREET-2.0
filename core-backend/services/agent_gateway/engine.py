@@ -138,7 +138,7 @@ class AgentGateway:
                 except Exception:
                     pass
             if unmatched:
-                msg = f"{call_you}, I can't do that."
+                msg = f"Sorry {call_you}, I can't do that."
                 emotion = "concerned"
             elif "joke" in low:
                 msg = "Why do programmers prefer dark mode? Because light attracts bugs!"
@@ -263,7 +263,7 @@ class AgentGateway:
             target_dev = self.devices.get_device(action.target_device_id)
             if not target_dev or target_dev.get("platform") != "macos" or platform.system() != "Darwin":
                 self.context.set_pagination(False, stage="idle")
-                msg = "Okay Sir, showing next page." if direction == "next" else "Okay Sir, returning to previous page."
+                msg = "Okay Sir, I will show you." if direction == "next" else "Okay Sir, returning to previous page."
                 return AgentResponse(task_id=action.task_id, status="succeeded", verified=True, message=msg, data={"spoken_reply": msg, "direction": direction})
 
         if action.capability == "companion.control":
@@ -667,19 +667,21 @@ class AgentGateway:
                 ]
             self.context.update(numbered_results=numbered, query=query)
             action.parameters["numbered_results"] = numbered
-            action.parameters["spoken_reply"] = f"Opened {engine} search for '{query}' with red numbers on screen, Sir."
+            action.parameters["spoken_reply"] = f"Sir, 1 to {len(numbered)} results are ready."
 
         if action.capability == "browser.select_result":
             idx_num = int(action.parameters.get("index", 1))
             idx = idx_num - 1
             if not (0 <= idx < len(self.context.numbered_results)):
-                return AgentResponse(task_id=action.task_id, status="failed", verified=False, message="Sir, that result number isn't available.", error_code="INVALID_INDEX")
+                return AgentResponse(task_id=action.task_id, status="failed", verified=False, message="Sorry Sir, I can't do that.", error_code="INVALID_INDEX")
             chosen = self.context.numbered_results[idx]
             target_url = str(chosen.get("url") or "")
+            new_tab = bool(action.parameters.get("new_tab", False))
             # Forward to macOS native browser.select_result when URL is empty (AX click) or to clear red badge overlay cleanly!
             target_dev = self.devices.get_device(action.target_device_id)
             if target_dev and target_dev.get("platform") == "macos" and platform.system() == "Darwin":
                 action.parameters["index"] = idx_num
+                action.parameters["new_tab"] = new_tab
                 if target_url:
                     action.parameters["url"] = target_url
                 if chosen.get("browser"):

@@ -931,9 +931,7 @@
               return;
             }
           }
-        } else if (res.result_data?.numbered_results && !res.result_data?.in_app_badges_active) {
-          openNumberedOverlay("RESULTS — SAY NUMBER", res.result_data.numbered_results, "url", "search");
-        } else if (res.result_data?.in_app_badges_active) {
+        } else if (res.result_data?.in_app_badges_active || res.result_data?.numbered_results) {
           closeOverlay();
         } else if (res.result_data?.numbered_contacts) {
           openNumberedOverlay("CONTACTS — CLICK OR SAY NUMBER", res.result_data.numbered_contacts, "phone", "call");

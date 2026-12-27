@@ -26,19 +26,39 @@
     }
     .widget {
       position: fixed;
-      border-radius: 16px;
-      background: var(--glass);
+      border-radius: 14px;
+      background: linear-gradient(155deg, rgba(6, 18, 42, 0.72), rgba(4, 10, 26, 0.62));
       backdrop-filter: blur(18px);
       -webkit-backdrop-filter: blur(18px);
-      border: 1px solid var(--border);
-      padding: 12px 15px;
-      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+      border: 1px solid rgba(56, 226, 255, 0.30);
+      padding: 11px 14px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.42), inset 0 0 18px rgba(56, 226, 255, 0.06);
       transition: border-color 0.2s, box-shadow 0.2s, opacity 0.42s cubic-bezier(0.16, 1, 0.3, 1), transform 0.42s cubic-bezier(0.16, 1, 0.3, 1);
       overflow: hidden;
       z-index: 5;
-      min-width: 288px;
+      min-width: 286px;
+    }
+    .widget::before {
+      content: ""; position: absolute; top: 0; left: 10px; right: 10px; height: 1.5px;
+      background: linear-gradient(90deg, transparent, rgba(56, 226, 255, 0.75), transparent);
+      pointer-events: none;
     }
     .widget.hidden { opacity: 0; pointer-events: none; transform: translateY(-10px) scale(0.96); }
+    .cmd-log-item {
+      font-size: 11px; color: #cfe9ff; padding: 4px 7px; margin-top: 4px;
+      border-left: 2px solid rgba(56, 226, 255, 0.55); background: rgba(10, 26, 56, 0.55);
+      border-radius: 0 6px 6px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .ring-row { display: flex; align-items: center; gap: 12px; margin-top: 6px; }
+    .radar-wrap { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 4px; }
+    @keyframes radarSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+    .radar-sweep { transform-origin: 42px 42px; animation: radarSpin 4s linear infinite; }
+    .pill-tag {
+      display: inline-flex; align-items: center; gap: 5px; font-size: 10.5px; font-weight: 700;
+      padding: 2px 8px; border-radius: 999px; border: 1px solid rgba(74, 222, 128, 0.45);
+      color: var(--green); background: rgba(34, 197, 94, 0.12);
+    }
+    .pill-tag.warn { border-color: rgba(244, 63, 94, 0.55); color: #fda4af; background: rgba(244, 63, 94, 0.15); }
     body.customizing .widget {
       border-color: rgba(126, 226, 255, 0.72);
       box-shadow: 0 0 24px rgba(126, 226, 255, 0.22);
@@ -137,15 +157,26 @@
   <button id="cornerDockBtn" class="corner-blast-btn" title="Cyber Eye: Tap to Show/Hide Desktop Items • Drag anywhere"></button>
 
   <!-- Movable / Resizable Live OS Widgets -->
+  <!-- Left Wing Command Panels -->
   <section id="w-clock" class="widget" data-key="clock">
-    <div class="w-head"><span>HJ · PREET HOST</span><button class="w-hide" onclick="hideWidget('clock')">Hide</button></div>
-    <div id="cTime" class="big-clock">--:--</div>
-    <div id="cDate" class="sub-date">---</div>
-    <div id="cHost" class="sub-date" style="margin-top:6px;color:var(--cyan)">Loading host...</div>
+    <div class="w-head"><span>HJ · COMMAND CLOCK &amp; POWER</span><button class="w-hide" onclick="hideWidget('clock')">Hide</button></div>
+    <div class="ring-row">
+      <svg width="56" height="56" viewBox="0 0 60 60" style="flex-shrink:0">
+        <circle cx="30" cy="30" r="24" stroke="rgba(126,226,255,0.16)" stroke-width="5" fill="none"/>
+        <circle id="batArc" cx="30" cy="30" r="24" stroke="#4ade80" stroke-width="5" fill="none" stroke-linecap="round"
+          stroke-dasharray="150.8" stroke-dashoffset="30" transform="rotate(-90 30 30)" style="transition:stroke-dashoffset 0.6s ease"/>
+        <text id="batArcTxt" x="30" y="34" text-anchor="middle" fill="#ebf6ff" font-size="11.5" font-weight="700">--%</text>
+      </svg>
+      <div style="min-width:0;flex:1">
+        <div id="cTime" class="big-clock">--:--</div>
+        <div id="cDate" class="sub-date">---</div>
+        <div id="cHost" class="sub-date" style="margin-top:3px;color:var(--cyan)">Loading host...</div>
+      </div>
+    </div>
   </section>
 
   <section id="w-telemetry" class="widget" data-key="telemetry">
-    <div class="w-head"><span>SYSTEM TELEMETRY</span><button class="w-hide" onclick="hideWidget('telemetry')">Hide</button></div>
+    <div class="w-head"><span>HARDWARE &amp; THERMAL TELEMETRY</span><button class="w-hide" onclick="hideWidget('telemetry')">Hide</button></div>
     <div class="row"><span>CPU Temp</span><span id="tTempVal" class="val">--</span></div>
     <div class="row"><span>Processor</span><span id="tCpuName" class="val">--</span></div>
     <div class="row"><span>CPU Load</span><span id="tCpuVal" class="val">--%</span></div>
@@ -158,19 +189,55 @@
     <div class="row"><span>Uptime</span><span id="nUpTime" class="val">--</span></div>
   </section>
 
-  <section id="w-status" class="widget" data-key="status">
-    <div class="w-head"><span>PREET RUNTIME</span><button class="w-hide" onclick="hideWidget('status')">Hide</button></div>
-    <div class="row"><span>PREET Core</span><span id="sCore" class="val" style="color:var(--green)">Online</span></div>
-    <div class="row"><span>Mode</span><span id="sMode" class="val">IDLE</span></div>
-    <div class="row"><span>Devices</span><span id="sDevs" class="val">--</span></div>
-  </section>
-
   <section id="w-link" class="widget hidden" data-key="link">
-    <div class="w-head"><span>SONAM CONNECTED</span><button class="w-hide" onclick="hideWidget('link')">Hide</button></div>
+    <div class="w-head"><span>SONAM COMPANION LINK</span><button class="w-hide" onclick="hideWidget('link')">Hide</button></div>
     <div class="row"><span>Device</span><span id="lNode" class="val">SONAM</span></div>
     <div class="row"><span>Status</span><span id="lStatus" class="val" style="color:var(--green)">CONNECTED</span></div>
     <div class="row"><span>Battery</span><span id="lBattery" class="val">--</span></div>
     <div class="row"><span>Storage Free</span><span id="lStorage" class="val">--</span></div>
+  </section>
+
+  <!-- Right Wing Command Reports -->
+  <section id="w-security" class="widget" data-key="security">
+    <div class="w-head"><span>SECURITY &amp; DIAGNOSTICS REPORT</span><button class="w-hide" onclick="hideWidget('security')">Hide</button></div>
+    <div class="row"><span>File Hygiene</span><span id="secFilesTag" class="pill-tag">CLEAN</span></div>
+    <div class="row"><span>Processes Scanned</span><span id="secProcVal" class="val">--</span></div>
+    <div class="row"><span>Heavy / Unusual</span><span id="secHeavyVal" class="val">--</span></div>
+    <div class="row"><span>Core Engine</span><span id="sCore" class="val" style="color:var(--green)">Online • Healthy</span></div>
+    <div class="row"><span>Notifications</span><span id="secNotifVal" class="val">0 Unread</span></div>
+  </section>
+
+  <section id="w-activity" class="widget" data-key="activity">
+    <div class="w-head"><span>OPERATIONS &amp; ACTIVITY LOG</span><button class="w-hide" onclick="hideWidget('activity')">Hide</button></div>
+    <div class="row"><span>Active Reminders</span><span id="actRemVal" class="val">0 Pending</span></div>
+    <div class="row"><span>Next Due</span><span id="actNextRem" class="val">All clear</span></div>
+    <div id="actCmdList" style="margin-top:6px">
+      <div class="cmd-log-item">System standing by...</div>
+    </div>
+  </section>
+
+  <section id="w-radar" class="widget" data-key="radar">
+    <div class="w-head"><span>NEURAL RADAR &amp; ECOSYSTEM</span><button class="w-hide" onclick="hideWidget('radar')">Hide</button></div>
+    <div class="radar-wrap">
+      <svg width="84" height="84" viewBox="0 0 84 84" style="flex-shrink:0">
+        <circle cx="42" cy="42" r="38" stroke="rgba(56,226,255,0.22)" stroke-width="1" fill="rgba(5,16,40,0.6)"/>
+        <circle cx="42" cy="42" r="24" stroke="rgba(56,226,255,0.18)" stroke-width="1" stroke-dasharray="3 3" fill="none"/>
+        <circle cx="42" cy="42" r="10" stroke="rgba(56,226,255,0.25)" stroke-width="1" fill="none"/>
+        <line x1="4" y1="42" x2="80" y2="42" stroke="rgba(56,226,255,0.15)" stroke-width="1"/>
+        <line x1="42" y1="4" x2="42" y2="80" stroke="rgba(56,226,255,0.15)" stroke-width="1"/>
+        <g class="radar-sweep">
+          <path d="M42,42 L42,4 A38,38 0 0,1 75,24 Z" fill="rgba(56,226,255,0.22)"/>
+          <line x1="42" y1="42" x2="42" y2="4" stroke="#38e2ff" stroke-width="1.6"/>
+        </g>
+        <circle cx="42" cy="42" r="3" fill="#4ade80"/>
+        <circle id="radarPeerDot" cx="60" cy="24" r="3.2" fill="#7ee2ff" opacity="0.25"/>
+      </svg>
+      <div style="min-width:0;flex:1">
+        <div class="row"><span>State</span><span id="sMode" class="val">IDLE</span></div>
+        <div class="row"><span>Nodes</span><span id="sDevs" class="val">1/1 Online</span></div>
+        <div class="row"><span>Privacy</span><span id="sLock" class="val" style="color:var(--green)">Protected</span></div>
+      </div>
+    </div>
   </section>
 
   <div class="brand-foot">HJ · PREET v2.0.0 • Created by Himanshu Sharma · <a style="color:#5ce1ff;text-decoration:none" href="https://github.com/HimanshuJangid555" target="_blank">GitHub ↗</a> · <a style="color:#a5f3fc;text-decoration:none" href="https://github.com/HimanshuJangid555/PREET" target="_blank">Repository ↗</a></div>
@@ -220,45 +287,46 @@
       const charCx = sw * (cfg.character?.x ?? 0.5);
       const safeRadius = Math.min(sw, sh) * 0.30; // Keep details strictly outside PREET character radius
 
-      let stackCursorY = 20;
-      for (const key of ["clock", "telemetry", "status", "link"]) {
+      const leftKeys = ["clock", "telemetry", "link"];
+      const rightKeys = ["security", "activity", "radar"];
+      let leftCursorY = 18;
+      let rightCursorY = 18;
+      const rightAnchorX = Math.max(charCx + safeRadius + 16, sw - 332);
+
+      for (const key of [...leftKeys, ...rightKeys]) {
         const el = document.getElementById("w-" + key);
-        const w = widgets[key];
-        if (!el || !w) continue;
+        const w = widgets[key] || { visible: true, w: 304 };
+        if (!el) continue;
         if (key === "link") {
           if (el.dataset.sonamOnline !== "1") el.classList.add("hidden");
           else el.classList.toggle("hidden", w.visible === false);
         } else {
           el.classList.toggle("hidden", w.visible === false);
         }
-        const wWidth = Math.max(296, Number(w.w || 304));
-        let wx = Number(w.x || 20);
-        let wy = Number(w.y || stackCursorY);
-        // Keep default widgets away from centered character, never overlap vertically, and never clip single-line info!
+        const isRight = rightKeys.includes(key);
+        const wWidth = Math.max(290, Number(w.w || (isRight ? 312 : 300)));
+        el.style.width = wWidth + "px";
+        el.style.height = "auto";
         if (!customizing) {
-          if (wx + wWidth > sw - 150) {
-            wx = 20;
-          }
-          const cxDist = Math.abs((wx + wWidth * 0.5) - charCx);
-          if (cxDist < safeRadius) {
-            wx = Math.max(12, charCx - safeRadius - wWidth);
-          }
-          el.style.width = wWidth + "px";
-          el.style.height = "auto";
-          wy = Math.max(wy, stackCursorY);
-          el.style.left = Math.max(10, Math.min(sw - wWidth - 10, wx)) + "px";
-          el.style.top = Math.max(12, Math.min(sh - 120, wy)) + "px";
-          if (w.visible !== false) {
-            stackCursorY = wy + el.offsetHeight + 10;
+          const wx = isRight
+            ? Math.max(charCx + safeRadius + 12, Math.min(sw - wWidth - 16, rightAnchorX))
+            : Math.min(18, Math.max(10, charCx - safeRadius - wWidth));
+          const wy = isRight ? rightCursorY : leftCursorY;
+          el.style.left = Math.round(wx) + "px";
+          el.style.top = Math.max(12, Math.min(sh - 120, Math.round(wy))) + "px";
+          if (!el.classList.contains("hidden")) {
+            if (isRight) rightCursorY = wy + el.offsetHeight + 10;
+            else leftCursorY = wy + el.offsetHeight + 10;
           }
         } else {
+          const wx = Number(w.x ?? (isRight ? rightAnchorX : 20));
+          const wy = Number(w.y ?? 20);
           el.style.left = Math.max(10, Math.min(sw - wWidth - 10, wx)) + "px";
           el.style.top = Math.max(12, Math.min(sh - 80, wy)) + "px";
-          el.style.width = wWidth + "px";
-          if (w.h) el.style.height = "auto";
         }
       }
-      document.getElementById("sLock").textContent = cfg.lock_screen_privacy ? "Protected" : "Standard";
+      const lockEl = document.getElementById("sLock");
+      if (lockEl) lockEl.textContent = cfg.lock_screen_privacy ? "Protected" : "Standard";
     }
 
     function setCustomizing(on) {
@@ -287,11 +355,12 @@
       await saveConfigPatch({
         character: { x: 0.50, y: 0.52, scale: 1.0, visible: true },
         widgets: {
-          clock: { visible: true, x: 20, y: 20, w: 304, h: 116 },
-          telemetry: { visible: true, x: 20, y: 146, w: 304, h: 228 },
-          network: { visible: true, x: 20, y: 384, w: 304, h: 150 },
-          status: { visible: true, x: 20, y: 544, w: 304, h: 152 },
-          link: { visible: true, x: 20, y: 706, w: 304, h: 152 },
+          clock: { visible: true, x: 20, y: 20, w: 300, h: 130 },
+          telemetry: { visible: true, x: 20, y: 162, w: 300, h: 265 },
+          link: { visible: true, x: 20, y: 440, w: 300, h: 140 },
+          security: { visible: true, x: 1100, y: 20, w: 310, h: 175 },
+          activity: { visible: true, x: 1100, y: 208, w: 310, h: 210 },
+          radar: { visible: true, x: 1100, y: 430, w: 310, h: 170 },
         },
       });
     }
@@ -373,11 +442,12 @@
       document.getElementById("cDate").textContent = now.toLocaleDateString([], { weekday: "long", month: "short", day: "numeric" }).toUpperCase();
     }, 1000);
 
-    // Real OS Telemetry Poll (every 2s, pauses automatically when session locked)
+    // Real OS Telemetry + Command Center Reports Poll (every 2.2s, pauses automatically when session locked)
     async function refreshTelemetry() {
       if (engine.state.sessionLocked) return;
       try {
-        const si = await (await fetch(API + "/system-info")).json();
+        const rep = await (await fetch(API + "/desktop-report")).json();
+        const si = rep.system || {};
         const dev = si.device || {};
         const os = si.os || {};
         const cpu = si.processor || {};
@@ -385,8 +455,9 @@
         const gpu = si.graphics || {};
         const stor = si.storage || {};
         const bat = si.battery;
-        const net = si.network || {};
         const perf = si.performance || {};
+        const sec = rep.security || {};
+        const notifs = rep.notifications || {};
 
         document.getElementById("cHost").textContent = `${dev.manufacturer || ""} ${dev.model || ""} • ${os.system || "OS"} ${os.version || ""}`;
         document.getElementById("tTempVal").textContent = perf.cpu_temperature || "Nominal";
@@ -404,8 +475,44 @@
           : String(gpu);
         document.getElementById("tGpuVal").textContent = `${gpuShort}${typeof gpu === "object" && typeof gpu.usage === "number" ? " (" + gpu.usage + "%)" : ""}`;
         document.getElementById("tDiskVal").textContent = `${stor.free_gb ?? "?"} / ${stor.total_gb ?? "?"} GB`;
-        document.getElementById("tBatVal").textContent = (bat && typeof bat === "object") ? `${bat.percent}% (${bat.status})` : String(bat || "Unavailable");
+        if (bat && typeof bat === "object") {
+          const bp = Math.max(0, Math.min(100, Number(bat.percent || 0)));
+          document.getElementById("tBatVal").textContent = `${bp}% (${bat.status})`;
+          const arc = document.getElementById("batArc");
+          const arcTxt = document.getElementById("batArcTxt");
+          if (arc) {
+            arc.style.strokeDashoffset = String((150.8 * (1 - bp / 100)).toFixed(1));
+            arc.style.stroke = bp > 25 ? "#4ade80" : "#f43f5e";
+          }
+          if (arcTxt) arcTxt.textContent = `${bp}%`;
+        } else {
+          document.getElementById("tBatVal").textContent = String(bat || "AC");
+        }
         document.getElementById("nUpTime").textContent = perf.uptime || "--";
+
+        // Right-wing reports
+        const susp = Number(sec.suspicious_count || 0);
+        const tag = document.getElementById("secFilesTag");
+        if (tag) {
+          tag.textContent = susp > 0 ? `${susp} ALERT` : "CLEAN";
+          tag.classList.toggle("warn", susp > 0);
+        }
+        document.getElementById("secProcVal").textContent = `${sec.total_processes ?? "--"} Active`;
+        document.getElementById("secHeavyVal").textContent = `${sec.heavy_count ?? 0} Heavy / ${sec.unusual_count ?? 0} Alert`;
+        const unread = (notifs.sonam_connected ? (notifs.sonam || []).length : 0) + (notifs.local || []).length;
+        document.getElementById("secNotifVal").textContent = `${unread} Unread`;
+
+        document.getElementById("actRemVal").textContent = `${rep.reminders_count ?? 0} Active`;
+        document.getElementById("actNextRem").textContent = rep.next_reminder || "All clear";
+        const cmdBox = document.getElementById("actCmdList");
+        if (cmdBox) {
+          const items = rep.recent_tasks || [];
+          cmdBox.innerHTML = items.length
+            ? items.slice(0, 4).map(t => `<div class="cmd-log-item">› ${t.input} <span style="color:var(--green)">✓</span></div>`).join("")
+            : `<div class="cmd-log-item">› System ready — listening offline</div>`;
+        }
+        const dot = document.getElementById("radarPeerDot");
+        if (dot) dot.setAttribute("opacity", notifs.sonam_connected ? "1" : "0.2");
       } catch {}
     }
 

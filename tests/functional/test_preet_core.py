@@ -136,7 +136,7 @@ class TestPreetFunctional(unittest.TestCase):
     def test_short_sir_unmatched_reply_and_real_macos_agent(self) -> None:
         unknown = self.core.tasks.submit_command("xyzzy unknown phrase 123")
         self.assertEqual(unknown["state"], "SUCCEEDED")
-        self.assertEqual(unknown["result_message"], "Sir, I can't do that.")
+        self.assertEqual(unknown["result_message"], "Sorry Sir, I can't do that.")
 
         if sys.platform == "darwin" and self.agent_bin.exists():
             res = self.core.tasks.submit_command("show me my system details")
@@ -698,9 +698,24 @@ class TestPreetFunctional(unittest.TestCase):
         self.assertFalse(n_disc["sonam_connected"])
         self.assertEqual(n_disc["sonam"], [])
 
-        # 5. System telemetry includes CPU temp / thermal reading on macOS
+        # 5. System telemetry includes CPU temp / thermal reading on macOS + Desktop Command Center report
         _, sys_i = self.core.handle_request("GET", "/api/v1/system-info")
         self.assertNotIn("Unavailable", str(sys_i["performance"]["cpu_temperature"]))
+        c_rep2, drep = self.core.handle_request("GET", "/api/v1/desktop-report")
+        self.assertEqual(c_rep2, 200)
+        self.assertIn("security", drep)
+        self.assertIn("recent_tasks", drep)
+        self.assertIn("notifications", drep)
+
+        # 6. Multi-result new tab & more-scroll intent routing
+        self.core.context.update(numbered_results=[{"index": 1, "title": "A"}, {"index": 2, "title": "B"}, {"index": 3, "title": "C"}])
+        nt = self.core.intent_engine.parse("open 3 in new tab")
+        self.assertEqual(nt.capability, "browser.select_result")
+        self.assertEqual(nt.parameters["index"], 3)
+        self.assertTrue(nt.parameters["new_tab"])
+        mr = self.core.intent_engine.parse("more")
+        self.assertEqual(mr.capability, "ui.scroll")
+        self.assertTrue(mr.parameters["refresh_numbers"])
 
 
 if __name__ == "__main__":

@@ -403,7 +403,7 @@ enum MacOsascriptHelper {
         ]
     }
 
-    static func injectBrowserNumbersAndExtract(preferredBrowser: String = "") -> (items: [[String: String]], jsDisabled: Bool, browser: String) {
+    static func injectBrowserNumbersAndExtract(preferredBrowser: String = "") -> (items: [[String: String]], jsDisabled: Bool, browser: String, captcha: Bool) {
         let running = Set(NSWorkspace.shared.runningApplications.compactMap { $0.localizedName })
         var orderedBrowsers: [String] = ["Google Chrome", "Microsoft Edge", "Brave Browser", "Arc", "Vivaldi", "Safari"]
         let pl = preferredBrowser.lowercased()
@@ -424,13 +424,23 @@ enum MacOsascriptHelper {
 
         let js = """
         (function(){
+          var href = String(location.href || '').toLowerCase();
+          var bodyTxt = String((document.body && document.body.innerText) || '').slice(0, 1800).toLowerCase();
+          if (href.indexOf('/sorry/') >= 0 || href.indexOf('accounts.google.com/signin') >= 0 ||
+              document.querySelector('iframe[src*="recaptcha"], iframe[src*="hcaptcha"], iframe[src*="turnstile"], #captcha-form') ||
+              bodyTxt.indexOf('verify you are human') >= 0 || bodyTxt.indexOf('unusual traffic from your computer') >= 0) {
+            return 'CAPTCHA_OR_LOGIN';
+          }
+          ['.ytp-skip-ad-button', 'button[aria-label*="Skip ad"]', 'button[aria-label*="No thanks"]', 'button[aria-label*="Reject all"]'].forEach(function(sel){
+            try { var b = document.querySelector(sel); if (b && b.offsetParent !== null) b.click(); } catch(e){}
+          });
           document.querySelectorAll('.preet-num-badge').forEach(function(e){e.remove();});
           var sels = [
-            'ytd-video-renderer a#video-title, ytd-rich-item-renderer a#video-title, ytd-compact-video-renderer a#video-title, a.yt-lockup-metadata-view-model__title, yt-lockup-view-model a[href*=\"watch\"]',
+            'ytd-video-renderer a#video-title, ytd-rich-item-renderer a#video-title, ytd-compact-video-renderer a#video-title, a.yt-lockup-metadata-view-model__title, yt-lockup-view-model a[href*="watch"]',
             'div#search a h3, div#rso a h3, a[jsname] h3',
-            'li.b_algo h2 a, article a[data-testid=\"result-title-a\"]',
-            'a[data-testid=\"internal-track-link\"]',
-            'main a[href], article a[href], a[href*=\"watch?v=\"]'
+            'li.b_algo h2 a, article a[data-testid="result-title-a"]',
+            'a[data-testid="internal-track-link"]',
+            'main a[href], article a[href], a[href*="watch?v="]'
           ];
           var picks = [];
           var seen = {};
@@ -438,11 +448,12 @@ enum MacOsascriptHelper {
             var list = document.querySelectorAll(sels[s]);
             for (var i = 0; i < list.length && picks.length < 8; i++) {
               var node = list[i];
+              if (node.closest('[data-text-ad], ytd-ad-slot-renderer, ytd-promoted-sparkles-web-renderer, [aria-label*="Sponsored"], .ad-showing')) continue;
               var a = node.tagName === 'A' ? node : node.closest('a');
               if (!a || !a.href || a.href.indexOf('http') !== 0) continue;
               if (seen[a.href]) continue;
               var rect = node.getBoundingClientRect();
-              if (rect.width < 18 || rect.height < 10) continue;
+              if (rect.width < 18 || rect.height < 10 || rect.bottom < 0 || rect.top > window.innerHeight + 180) continue;
               var txt = (node.innerText || node.textContent || a.getAttribute('aria-label') || '').replace(/\\s+/g, ' ').trim();
               if (txt.length < 2) continue;
               seen[a.href] = true;
@@ -476,6 +487,10 @@ enum MacOsascriptHelper {
                 if errLow.contains("apple events") || errLow.contains("turned off") || errLow.contains("javascript") {
                     sawJsDisabled = true
                 }
+                if code == 0 && out.trimmingCharacters(in: .whitespacesAndNewlines) == "CAPTCHA_OR_LOGIN" {
+                    PreetRedBadgeRegistry.shared.clear()
+                    return ([], false, browser, true)
+                }
                 if code == 0 && !out.isEmpty {
                     var parsed: [[String: String]] = []
                     for line in out.components(separatedBy: .newlines) {
@@ -486,7 +501,7 @@ enum MacOsascriptHelper {
                     }
                     if !parsed.isEmpty {
                         PreetRedBadgeRegistry.shared.clear()
-                        return (parsed, false, browser)
+                        return (parsed, false, browser, false)
                     }
                 }
             }
@@ -496,7 +511,7 @@ enum MacOsascriptHelper {
                 break
             }
         }
-        return ([], sawJsDisabled, orderedBrowsers.first(where: { running.contains($0) }) ?? "")
+        return ([], sawJsDisabled, orderedBrowsers.first(where: { running.contains($0) }) ?? "", false)
     }
 
     static func paginateBrowser(direction: String, preferredBrowser: String = "") -> (ok: Bool, browser: String, atEnd: Bool, hasNext: Bool) {
@@ -637,16 +652,35 @@ enum MacOsascriptHelper {
             return nil
         }
 
+        func findWebArea(_ el: AXUIElement, depth: Int) -> AXUIElement? {
+            if depth > 7 { return nil }
+            var rRef: AnyObject?
+            AXUIElementCopyAttributeValue(el, kAXRoleAttribute as CFString, &rRef)
+            if (rRef as? String) == "AXWebArea" { return el }
+            var chRef: AnyObject?
+            if AXUIElementCopyAttributeValue(el, kAXChildrenAttribute as CFString, &chRef) == .success,
+               let children = chRef as? [AXUIElement] {
+                for ch in children.prefix(32) {
+                    if let found = findWebArea(ch, depth: depth + 1) { return found }
+                }
+            }
+            return nil
+        }
+
+        let scanRoot = findWebArea(rootElem, depth: 0) ?? rootElem
+        let isWebArea = (scanRoot !== rootElem)
+
         func walk(_ el: AXUIElement, depth: Int) {
-            if depth > 9 || badges.count >= 8 { return }
+            if depth > 10 || badges.count >= 8 { return }
             var roleRef: AnyObject?
             AXUIElementCopyAttributeValue(el, kAXRoleAttribute as CFString, &roleRef)
             let role = (roleRef as? String) ?? ""
 
-            if role == "AXLink" || role == (kAXRowRole as String) || role == (kAXButtonRole as String) || role == (kAXCellRole as String) {
+            let wanted = isWebArea ? (role == "AXLink") : (role == "AXLink" || role == (kAXRowRole as String) || role == (kAXButtonRole as String) || role == (kAXCellRole as String))
+            if wanted {
                 if let pt = getCGPoint(el, kAXPositionAttribute as CFString),
                    let sz = getCGSize(el, kAXSizeAttribute as CFString),
-                   sz.width >= 36, sz.height >= 16, pt.y >= 115, pt.x >= 0 {
+                   sz.width >= 36, sz.height >= 16, pt.y >= 160, pt.y <= screenHeight - 30, pt.x >= 0 {
                     var tRef: AnyObject?
                     var dRef: AnyObject?
                     var uRef: AnyObject?
@@ -654,6 +688,10 @@ enum MacOsascriptHelper {
                     AXUIElementCopyAttributeValue(el, kAXDescriptionAttribute as CFString, &dRef)
                     AXUIElementCopyAttributeValue(el, kAXURLAttribute as CFString, &uRef)
                     let txt = ((tRef as? String) ?? (dRef as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                    let lowTxt = txt.lowercased()
+                    if lowTxt == "ad" || lowTxt.hasPrefix("sponsored") || lowTxt == "skip ad" || lowTxt == "sign in" {
+                        return
+                    }
                     let urlStr = (uRef as? URL)?.absoluteString ?? (uRef as? String)
                     let bucket = "\(Int(pt.x / 24))_\(Int(pt.y / 22))"
                     if (!txt.isEmpty || urlStr != nil) && !seenCoords.contains(bucket) {
@@ -663,7 +701,7 @@ enum MacOsascriptHelper {
                         badges.append(RedBadgeTarget(
                             index: idx,
                             title: (txt.isEmpty ? "Item \(idx)" : String(txt.prefix(75))),
-                            x: Double(pt.x) + 4.0,
+                            x: max(12.0, Double(pt.x) - 34.0),
                             y: max(12.0, min(screenHeight - 36.0, appKitY)),
                             width: Double(sz.width),
                             height: Double(sz.height),
@@ -686,7 +724,7 @@ enum MacOsascriptHelper {
             }
         }
 
-        walk(rootElem, depth: 0)
+        walk(scanRoot, depth: 0)
         if !badges.isEmpty {
             PreetRedBadgeRegistry.shared.update(badges)
             let out = badges.map { b -> [String: String] in
@@ -1320,11 +1358,15 @@ func executeAction(_ action: AgentAction) -> AgentResponse {
         }
         if !ok { ok = NSWorkspace.shared.open(url) }
         var respData: [String: JSONValue] = ["url": .string(targetStr)]
-        var msg = ok ? "Opened \(engine) search for '\(query)'." : "Failed to open browser search."
+        var msg = ok ? "Sir, results are ready." : "Sorry Sir, I can't do that."
         if ok {
             Thread.sleep(forTimeInterval: 1.9)
-            let (items, jsDisabled, browserName) = MacOsascriptHelper.injectBrowserNumbersAndExtract(preferredBrowser: reqApp.isEmpty ? launchedBrowser : reqApp)
-            if !items.isEmpty {
+            let (items, jsDisabled, browserName, captcha) = MacOsascriptHelper.injectBrowserNumbersAndExtract(preferredBrowser: reqApp.isEmpty ? launchedBrowser : reqApp)
+            if captcha {
+                respData["captcha_detected"] = .bool(true)
+                respData["browser"] = .string(browserName)
+                msg = "Please check the screen, Sir."
+            } else if !items.isEmpty {
                 let encodedItems: [JSONValue] = items.map { item in
                     .object([
                         "index": .int(Int(item["index"] ?? "1") ?? 1),
@@ -1336,9 +1378,9 @@ func executeAction(_ action: AgentAction) -> AgentResponse {
                 respData["browser_numbered_results"] = .array(encodedItems)
                 respData["in_app_badges_active"] = .bool(true)
                 respData["browser"] = .string(browserName)
-                msg = "Opened \(engine) search for '\(query)' with red numbers directly inside \(browserName), Sir."
+                msg = "Sir, 1 to \(items.count) results are ready."
             } else {
-                // Native Accessibility Fallback: overlay RED numbered badges directly on top of Chrome/Safari window!
+                // Native Accessibility Fallback: overlay RED 1..8 circles directly over Chrome/Safari/Firefox links!
                 let (axItems, axApp) = MacOsascriptHelper.extractAXNumberedOverlay(preferredApp: reqApp.isEmpty ? (browserName.isEmpty ? launchedBrowser : browserName) : reqApp)
                 if !axItems.isEmpty {
                     let encodedItems: [JSONValue] = axItems.map { item in
@@ -1353,59 +1395,11 @@ func executeAction(_ action: AgentAction) -> AgentResponse {
                     respData["browser_numbered_results"] = .array(encodedItems)
                     respData["in_app_badges_active"] = .bool(true)
                     respData["browser"] = .string(axApp)
-                    msg = "Opened \(engine) search for '\(query)' with red numbers over \(axApp), Sir."
-                } else {
-                    // CGWindowList target-window RED numbered HUD fallback (works even if both JS-Apple-Events and AX are off!)
-                    let prefOwner = !launchedBrowser.isEmpty ? launchedBrowser : (!browserName.isEmpty ? browserName : "Safari")
-                    let sf = NSScreen.screens.first?.frame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
-                    var winRect = NSRect(x: sf.width - 360, y: sf.height - 340, width: 340, height: 260)
-                    if let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] {
-                        for w in list {
-                            let owner = (w[kCGWindowOwnerName as String] as? String) ?? ""
-                            let layer = (w[kCGWindowLayer as String] as? Int) ?? 0
-                            if layer == 0 && (owner.localizedCaseInsensitiveContains(prefOwner) || owner.localizedCaseInsensitiveContains("Safari") || owner.localizedCaseInsensitiveContains("Chrome")) {
-                                if let b = w[kCGWindowBounds as String] as? [String: Any],
-                                   let wx = b["X"] as? Double, let wy = b["Y"] as? Double,
-                                   let ww = b["Width"] as? Double, let wh = b["Height"] as? Double, ww > 240, wh > 180 {
-                                    winRect = NSRect(x: wx, y: sf.height - wy - wh, width: ww, height: wh)
-                                    break
-                                }
-                            }
-                        }
-                    }
-                    if case .array(let passed)? = action.parameters["numbered_results"], !passed.isEmpty {
-                        var hudTargets: [RedBadgeTarget] = []
-                        let badgeX = max(24.0, min(Double(sf.width) - 346.0, Double(winRect.maxX) - 340.0))
-                        let startY = min(Double(sf.height) - 130.0, Double(winRect.maxY) - 110.0)
-                        for (i, pv) in passed.prefix(6).enumerated() {
-                            if case .object(let po) = pv {
-                                let idx = po["index"]?.intVal ?? (i + 1)
-                                let ttl = po["title"]?.stringVal ?? "Result \(idx)"
-                                let u = po["url"]?.stringVal
-                                hudTargets.append(RedBadgeTarget(
-                                    index: idx,
-                                    title: ttl,
-                                    x: badgeX,
-                                    y: max(60.0, startY - Double(i) * 42.0),
-                                    width: 320,
-                                    height: 34,
-                                    url: u,
-                                    browser: prefOwner,
-                                    element: nil
-                                ))
-                            }
-                        }
-                        if !hudTargets.isEmpty {
-                            PreetRedBadgeRegistry.shared.update(hudTargets, showLabels: true)
-                            respData["in_app_badges_active"] = .bool(true)
-                            respData["browser"] = .string(prefOwner)
-                            msg = "Opened \(engine) search for '\(query)' with red numbers over \(prefOwner), Sir."
-                        }
-                    } else if jsDisabled {
-                        respData["in_app_badges_active"] = .bool(false)
-                        respData["in_app_badges_js_disabled"] = .bool(true)
-                        msg = "Opened \(engine) search for '\(query)' in \(prefOwner), Sir."
-                    }
+                    msg = "Sir, 1 to \(axItems.count) results are ready."
+                } else if jsDisabled {
+                    respData["in_app_badges_active"] = .bool(true)
+                    respData["in_app_badges_js_disabled"] = .bool(true)
+                    msg = "Opened search in \(browserName.isEmpty ? launchedBrowser : browserName). Please check the screen, Sir."
                 }
             }
         }
@@ -1416,7 +1410,10 @@ func executeAction(_ action: AgentAction) -> AgentResponse {
             PreetRedBadgeRegistry.shared.clear()
             return AgentResponse(task_id: action.task_id, status: "succeeded", verified: true, message: "Cleared red number badges from screen, Sir.", data: ["in_app_badges_active": .bool(false)], error_code: nil)
         }
-        let (items, jsDisabled, browserName) = MacOsascriptHelper.injectBrowserNumbersAndExtract()
+        let (items, jsDisabled, browserName, captcha) = MacOsascriptHelper.injectBrowserNumbersAndExtract()
+        if captcha {
+            return AgentResponse(task_id: action.task_id, status: "succeeded", verified: true, message: "Please check the screen, Sir.", data: ["captcha_detected": .bool(true)], error_code: nil)
+        }
         if !items.isEmpty {
             let encodedItems: [JSONValue] = items.map { item in
                 .object([
@@ -1430,7 +1427,7 @@ func executeAction(_ action: AgentAction) -> AgentResponse {
                 task_id: action.task_id,
                 status: "succeeded",
                 verified: true,
-                message: "Showing red numbers 1 to \(items.count) directly inside \(browserName), Sir. Say 'open number 1' to choose.",
+                message: "Sir, 1 to \(items.count) results are ready.",
                 data: ["browser_numbered_results": .array(encodedItems), "in_app_badges_active": .bool(true), "browser": .string(browserName)],
                 error_code: nil
             )
@@ -1450,7 +1447,7 @@ func executeAction(_ action: AgentAction) -> AgentResponse {
                 task_id: action.task_id,
                 status: "succeeded",
                 verified: true,
-                message: "Showing red numbers 1 to \(axItems.count) over \(axApp), Sir. Say 'open number 1' to choose.",
+                message: "Sir, 1 to \(axItems.count) results are ready.",
                 data: ["browser_numbered_results": .array(encodedItems), "in_app_badges_active": .bool(true), "browser": .string(axApp)],
                 error_code: nil
             )
@@ -1460,35 +1457,52 @@ func executeAction(_ action: AgentAction) -> AgentResponse {
                 task_id: action.task_id,
                 status: "permission_denied",
                 verified: false,
-                message: "Chrome/Safari blocked in-app numbering and AX couldn't read links. Enable View -> Developer -> Allow JavaScript from Apple Events.",
+                message: "Please check the screen, Sir.",
                 data: ["in_app_badges_active": .bool(false), "in_app_badges_js_disabled": .bool(true)],
                 error_code: "BROWSER_JS_APPLE_EVENTS_DISABLED"
             )
         }
-        return AgentResponse(task_id: action.task_id, status: "failed", verified: false, message: "No open app or browser items found to number right now, Sir.", data: ["in_app_badges_active": .bool(false)], error_code: "NO_RESULTS_FOUND")
+        return AgentResponse(task_id: action.task_id, status: "failed", verified: false, message: "Sorry Sir, I can't do that.", data: ["in_app_badges_active": .bool(false)], error_code: "NO_RESULTS_FOUND")
 
     case "browser.select_result":
         let idx = action.parameters["index"]?.intVal ?? 1
         let urlParam = action.parameters["url"]?.stringVal ?? ""
         let prefBrowser = action.parameters["app_name"]?.stringVal ?? ""
+        let openInNewTab = action.parameters["new_tab"]?.boolVal ?? false
         let cachedTarget = PreetRedBadgeRegistry.shared.target(at: idx)
         PreetRedBadgeRegistry.shared.clear()
+        let chosenURL = cachedTarget?.url ?? urlParam
+        let bName = !(cachedTarget?.browser ?? "").isEmpty ? (cachedTarget?.browser ?? "") : (prefBrowser.isEmpty ? "Google Chrome" : resolveMacAppName(prefBrowser))
+
+        if openInNewTab, !chosenURL.isEmpty {
+            let escUrl = chosenURL.replacingOccurrences(of: "\"", with: "\\\"")
+            let tabScript: String
+            if bName == "Safari" {
+                tabScript = "tell application \"Safari\" to tell front window to make new tab with properties {URL:\"\(escUrl)\"}"
+            } else {
+                tabScript = "tell application \"\(bName)\" to make new tab at end of tabs of front window with properties {URL:\"\(escUrl)\"}"
+            }
+            let (cTab, _, _) = MacOsascriptHelper.run(tabScript)
+            if cTab == 0 {
+                return AgentResponse(task_id: action.task_id, status: "succeeded", verified: true, message: "Opened \(idx) in new tab, Sir.", data: ["url": .string(chosenURL)], error_code: nil)
+            }
+        }
         if let t = cachedTarget {
-            if let el = t.element, AXUIElementPerformAction(el, kAXPressAction as CFString) == .success {
-                return AgentResponse(task_id: action.task_id, status: "succeeded", verified: true, message: "Opened item #\(idx) (\(t.title)) inside \(t.browser), Sir.", data: ["title": .string(t.title)], error_code: nil)
+            if !openInNewTab, let el = t.element, AXUIElementPerformAction(el, kAXPressAction as CFString) == .success {
+                return AgentResponse(task_id: action.task_id, status: "succeeded", verified: true, message: "Opened \(idx), Sir.", data: ["title": .string(t.title)], error_code: nil)
             }
             if let u = t.url, let urlObj = URL(string: u) {
                 let ok = NSWorkspace.shared.open(urlObj)
-                return AgentResponse(task_id: action.task_id, status: ok ? "succeeded" : "failed", verified: ok, message: ok ? "Opened #\(idx) (\(t.title))." : "Failed to open #\(idx).", data: ["url": .string(u)], error_code: ok ? nil : "URL_OPEN_FAILED")
+                return AgentResponse(task_id: action.task_id, status: ok ? "succeeded" : "failed", verified: ok, message: ok ? "Opened \(idx), Sir." : "Sorry Sir, I can't do that.", data: ["url": .string(u)], error_code: ok ? nil : "URL_OPEN_FAILED")
             }
         }
         guard !urlParam.isEmpty, let url = URL(string: urlParam),
               let scheme = url.scheme?.lowercased(), (scheme == "http" || scheme == "https") else {
-            return AgentResponse(task_id: action.task_id, status: "failed", verified: false, message: "Could not open item #\(idx), Sir.", data: [:], error_code: "INVALID_INDEX")
+            return AgentResponse(task_id: action.task_id, status: "failed", verified: false, message: "Sorry Sir, I can't do that.", data: [:], error_code: "INVALID_INDEX")
         }
         var ok = false
-        if prefBrowser.lowercased().contains("safari") || prefBrowser.lowercased().contains("chrome") {
-            let bApp = prefBrowser.lowercased().contains("safari") ? "Safari" : "Google Chrome"
+        if !prefBrowser.isEmpty {
+            let bApp = resolveMacAppName(prefBrowser)
             let p = Process()
             p.executableURL = URL(fileURLWithPath: "/usr/bin/open")
             p.arguments = ["-a", bApp, url.absoluteString]
@@ -1497,32 +1511,34 @@ func executeAction(_ action: AgentAction) -> AgentResponse {
             ok = (p.terminationStatus == 0)
         }
         if !ok { ok = NSWorkspace.shared.open(url) }
-        return AgentResponse(task_id: action.task_id, status: ok ? "succeeded" : "failed", verified: ok, message: ok ? "Opened #\(idx), Sir." : "Failed to open #\(idx).", data: ["url": .string(urlParam)], error_code: ok ? nil : "URL_OPEN_FAILED")
+        return AgentResponse(task_id: action.task_id, status: ok ? "succeeded" : "failed", verified: ok, message: ok ? "Opened \(idx), Sir." : "Sorry Sir, I can't do that.", data: ["url": .string(urlParam)], error_code: ok ? nil : "URL_OPEN_FAILED")
 
     case "browser.paginate":
         let dir = (action.parameters["direction"]?.stringVal ?? "next").lowercased()
         let pref = action.parameters["browser"]?.stringVal ?? ""
-        let (ok, bName, atEnd, hasNext) = MacOsascriptHelper.paginateBrowser(direction: dir, preferredBrowser: pref)
+        let (ok, bName, atEnd, _) = MacOsascriptHelper.paginateBrowser(direction: dir, preferredBrowser: pref)
         if !ok {
-            return AgentResponse(task_id: action.task_id, status: "failed", verified: false, message: "No active browser page found, Sir.", data: [:], error_code: "NO_BROWSER")
+            return AgentResponse(task_id: action.task_id, status: "failed", verified: false, message: "Sorry Sir, I can't do that.", data: [:], error_code: "NO_BROWSER")
+        }
+        Thread.sleep(forTimeInterval: 1.0)
+        var extraData: [String: JSONValue] = [
+            "browser": .string(bName),
+            "pagination_prompt": .bool(true),
+            "keep_pagination": .bool(true),
+            "pagination_stage": .string("ask_which"),
+        ]
+        let (reItems, _, _, _) = MacOsascriptHelper.injectBrowserNumbersAndExtract(preferredBrowser: bName)
+        if !reItems.isEmpty {
+            extraData["browser_numbered_results"] = .array(reItems.map { item in
+                .object(["index": .int(Int(item["index"] ?? "1") ?? 1), "title": .string(item["title"] ?? "Result"), "url": .string(item["url"] ?? ""), "browser": .string(bName)])
+            })
+            extraData["in_app_badges_active"] = .bool(true)
         }
         let msg = dir == "previous"
-            ? "Okay Sir, showing previous page. Now which page, next or previous?"
-            : (hasNext ? "Okay Sir, showing next page. Now which page, next or previous?" : (atEnd ? "Sir, page has ended. Would you like me to show you the next page?" : "Okay Sir, moved to the next section. Next or previous?"))
-        return AgentResponse(
-            task_id: action.task_id,
-            status: "succeeded",
-            verified: true,
-            message: msg,
-            data: [
-                "browser": .string(bName),
-                "pagination_prompt": .bool(true),
-                "keep_pagination": .bool(true),
-                "pagination_stage": .string("ask_which"),
-                "spoken_reply": .string(msg)
-            ],
-            error_code: nil
-        )
+            ? "Okay Sir, showing previous page."
+            : (atEnd ? "Page is end, if you want I will show you next page." : "Okay Sir, I will show you.")
+        extraData["spoken_reply"] = .string(msg)
+        return AgentResponse(task_id: action.task_id, status: "succeeded", verified: true, message: msg, data: extraData, error_code: nil)
 
     case "browser.action":
         let act = (action.parameters["action"]?.stringVal ?? "new_tab").lowercased()
@@ -1630,6 +1646,7 @@ func executeAction(_ action: AgentAction) -> AgentResponse {
         let dir = (action.parameters["direction"]?.stringVal ?? "down").lowercased()
         let amt = max(8, action.parameters["amount"]?.intVal ?? 12)
         let cnt = max(1, min(20, action.parameters["count"]?.intVal ?? 1))
+        let refreshNums = action.parameters["refresh_numbers"]?.boolVal ?? false
         if AXIsProcessTrusted() {
             var ok = true
             for i in 0..<cnt {
@@ -1639,7 +1656,7 @@ func executeAction(_ action: AgentAction) -> AgentResponse {
             if ok && dir == "down" {
                 let (atEnd, bName) = MacOsascriptHelper.checkBrowserPageEnd()
                 if atEnd {
-                    let endMsg = "Sir, page has ended. Would you like me to show you the next page?"
+                    let endMsg = "Page is end, if you want I will show you next page."
                     return AgentResponse(
                         task_id: action.task_id,
                         status: "succeeded",
@@ -1656,7 +1673,26 @@ func executeAction(_ action: AgentAction) -> AgentResponse {
                     )
                 }
             }
-            return AgentResponse(task_id: action.task_id, status: ok ? "succeeded" : "failed", verified: ok, message: ok ? "Scrolled \(dir) \(cnt) time(s), Sir." : "Scroll failed.", data: ["count": .int(cnt)], error_code: ok ? nil : "SCROLL_ERROR")
+            if ok && refreshNums {
+                Thread.sleep(forTimeInterval: 0.25)
+                let (reItems, _, bName, _) = MacOsascriptHelper.injectBrowserNumbersAndExtract()
+                if !reItems.isEmpty {
+                    let enc = reItems.map { item -> JSONValue in
+                        .object(["index": .int(Int(item["index"] ?? "1") ?? 1), "title": .string(item["title"] ?? "Result"), "url": .string(item["url"] ?? ""), "browser": .string(bName)])
+                    }
+                    return AgentResponse(task_id: action.task_id, status: "succeeded", verified: true, message: "Sir, 1 to \(reItems.count) results are ready.", data: ["browser_numbered_results": .array(enc), "in_app_badges_active": .bool(true), "browser": .string(bName)], error_code: nil)
+                }
+                let (axItems, axApp) = MacOsascriptHelper.extractAXNumberedOverlay()
+                if !axItems.isEmpty {
+                    let enc = axItems.map { item -> JSONValue in
+                        var obj: [String: JSONValue] = ["index": .int(Int(item["index"] ?? "1") ?? 1), "title": .string(item["title"] ?? "Item"), "browser": .string(axApp)]
+                        if let u = item["url"] { obj["url"] = .string(u) }
+                        return .object(obj)
+                    }
+                    return AgentResponse(task_id: action.task_id, status: "succeeded", verified: true, message: "Sir, 1 to \(axItems.count) results are ready.", data: ["browser_numbered_results": .array(enc), "in_app_badges_active": .bool(true), "browser": .string(axApp)], error_code: nil)
+                }
+            }
+            return AgentResponse(task_id: action.task_id, status: ok ? "succeeded" : "failed", verified: ok, message: ok ? "Scrolled \(dir), Sir." : "Scroll failed.", data: ["count": .int(cnt)], error_code: ok ? nil : "SCROLL_ERROR")
         }
         let deltaY = (dir == "up") ? (-420 * cnt) : (420 * cnt)
         let deltaX = (dir == "left") ? (-360 * cnt) : ((dir == "right") ? (360 * cnt) : 0)

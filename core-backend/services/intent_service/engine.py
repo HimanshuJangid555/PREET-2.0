@@ -289,16 +289,24 @@ class IntentEngine:
         if any(k in clean for k in ("hide numbers", "clear numbers", "remove numbers")):
             return IntentResult("browser.show_numbers", "browser.show_numbers", {"clear": True}, target_hint, 0.95, False, None, raw_input, normalized, corrected_note, "Hide floating red number badges.")
 
-        # 0.2 Numbered or ordinal selection from recent search results or duplicate contacts ("open number 2", "open youtube 2", "play second", "select 3")
+        # 0.2 Numbered or ordinal selection ("open 2", "second", "open 3 in new tab", "select 3")
         ord_map = {"first": "1", "1st": "1", "second": "2", "2nd": "2", "third": "3", "3rd": "3", "fourth": "4", "4th": "4", "fifth": "5", "5th": "5", "sixth": "6", "6th": "6", "seventh": "7", "7th": "7", "eighth": "8", "8th": "8"}
         ord_clean = " ".join(ord_map.get(tok, tok) for tok in clean.split())
-        num_sel = re.match(r"^(?:open|play|select|choose|pick|call|show|click|tap)?\s*(?:youtube|google|chrome|safari|spotify|app|result|item)?\s*(?:number|no|result|option|video|song|link|badge)?\s*(\d{1,2})\s*(?:number|result|option)?$", ord_clean)
+        new_tab_sel = re.match(r"^(?:open|launch|show)?\s*(?:result|option|item|number|no|link)?\s*(\d{1,2})\s+(?:in|on)\s+(?:a\s+)?(?:new|background)\s+tab$", ord_clean)
+        if new_tab_sel:
+            idx = int(new_tab_sel.group(1))
+            return IntentResult("browser.select_result", "browser.select_result", {"index": idx, "new_tab": True}, target_hint, 0.96, False, None, raw_input, normalized, corrected_note, f"Open result #{idx} in a new tab.")
+
+        num_sel = re.match(r"^(?:open|play|select|choose|pick|call|show|click|tap)?\s*(?:youtube|google|chrome|safari|edge|brave|arc|firefox|spotify|app|result|item)?\s*(?:number|no|result|option|video|song|link|badge)?\s*(\d{1,2})\s*(?:number|result|option)?$", ord_clean)
         if num_sel and (self.context.pending_contacts or self.context.numbered_results):
             idx = int(num_sel.group(1))
             if self.context.pending_contacts:
                 return IntentResult("call.dial", "call.dial", {"choice_index": idx}, target_hint, 0.95, False, None, raw_input, normalized, corrected_note, f"Call contact option #{idx}.")
             if self.context.numbered_results:
                 return IntentResult("browser.select_result", "browser.select_result", {"index": idx}, target_hint, 0.95, False, None, raw_input, normalized, corrected_note, f"Open numbered result #{idx}.")
+        if clean == "more" and self.context.numbered_results and self.context.active_axis not in {"volume", "brightness", "seek"}:
+            self.context.set_sticky_control("scroll", "down", 1)
+            return IntentResult("ui.scroll", "ui.scroll", {"direction": "down", "amount": 10, "count": 1, "refresh_numbers": True}, target_hint, 0.95, False, None, raw_input, normalized, corrected_note, "Scroll down and refresh numbered results.")
 
         # 0.22 Sticky Continuous Follow-Up Axis ("more", "up", "down", "3 times", "50") after scroll / volume / brightness / swipe / seek!
         axis = self.context.active_axis
@@ -809,7 +817,7 @@ class IntentEngine:
             direction = "up" if "up" in clean else ("left" if "left" in clean else ("right" if "right" in clean else "down"))
             count = self._extract_count(clean, 1, cap=20)
             self.context.set_sticky_control("scroll", direction, count)
-            return IntentResult("ui.scroll", "ui.scroll", {"direction": direction, "amount": 10, "count": count}, target_hint, 0.94, False, None, raw_input, normalized, corrected_note, f"Scroll {direction} {count} time(s).")
+            return IntentResult("ui.scroll", "ui.scroll", {"direction": direction, "amount": 10, "count": count, "refresh_numbers": bool(self.context.numbered_results)}, target_hint, 0.94, False, None, raw_input, normalized, corrected_note, f"Scroll {direction} {count} time(s).")
 
         if clean.startswith("type ") or clean.startswith("write ") or normalized.startswith("type "):
             txt = re.sub(r"^(?:hey\s+preet|preet)?\s*(?:type|write|likho|likh)\s*", "", raw_input.strip(), flags=re.IGNORECASE).strip()

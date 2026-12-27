@@ -36,11 +36,12 @@ DEFAULT_COMPANION_CONFIG: Dict[str, Any] = {
     "dock_btn": {"x": -1, "y": -1},
     "character": {"x": 0.50, "y": 0.52, "scale": 1.0, "visible": True},
     "widgets": {
-        "clock": {"visible": True, "x": 20, "y": 20, "w": 304, "h": 116},
-        "telemetry": {"visible": True, "x": 20, "y": 146, "w": 304, "h": 228},
-        "network": {"visible": True, "x": 20, "y": 384, "w": 304, "h": 150},
-        "status": {"visible": True, "x": 20, "y": 544, "w": 304, "h": 152},
-        "link": {"visible": True, "x": 20, "y": 706, "w": 304, "h": 152},
+        "clock": {"visible": True, "x": 20, "y": 20, "w": 300, "h": 130},
+        "telemetry": {"visible": True, "x": 20, "y": 162, "w": 300, "h": 265},
+        "link": {"visible": True, "x": 20, "y": 440, "w": 300, "h": 140},
+        "security": {"visible": True, "x": 1100, "y": 20, "w": 310, "h": 175},
+        "activity": {"visible": True, "x": 1100, "y": 208, "w": 310, "h": 210},
+        "radar": {"visible": True, "x": 1100, "y": 430, "w": 310, "h": 170},
     },
 }
 
@@ -145,6 +146,8 @@ class PreetCoreRuntime:
             enforce_voice_auth=enforce_voice_auth,
         )
         self._state_lock = threading.Lock()
+        self._cached_sec_report: Optional[Dict[str, Any]] = None
+        self._cached_sec_ts: float = 0.0
         self.node_role = os.environ.get("PREET_NODE_ROLE", "preet").lower()
         self._event_subscribers: List[Callable[[Dict[str, Any]], None]] = []
         self._event_log: List[Dict[str, Any]] = []
@@ -692,6 +695,8 @@ class PreetCoreRuntime:
                         for wk, wv in saved["widgets"].items():
                             if wk in cfg["widgets"] and isinstance(wv, dict):
                                 cfg["widgets"][wk].update(wv)
+                        # Remove legacy network speed widget clutter if previously persisted
+                        cfg["widgets"].pop("network", None)
             except Exception:
                 pass
         if cfg.get("quality_mode") == "auto":
@@ -991,6 +996,42 @@ class PreetCoreRuntime:
             return 200, self.resources.snapshot(self.storage_root, macos_agent_exists=self.gateway.macos_agent_bin.exists(), reveal_sensitive=bool(body.get("reveal")))
         if method == "GET" and path == "/api/v1/system-info/full":
             return 200, self.resources.snapshot(self.storage_root, macos_agent_exists=self.gateway.macos_agent_bin.exists(), reveal_sensitive=True)
+        if method == "GET" and path == "/api/v1/desktop-report":
+            import time as _t
+            sys_snap = self.resources.snapshot(self.storage_root, macos_agent_exists=self.gateway.macos_agent_bin.exists(), reveal_sensitive=False)
+            now_m = _t.monotonic()
+            if self._cached_sec_report is None or (now_m - self._cached_sec_ts) > 10.0:
+                findings = self.gateway.scan_suspicious_user_files(limit=40)
+                proc_scan = self.processes.scan_running_processes(limit=60)
+                self._cached_sec_report = {
+                    "suspicious_count": len(findings),
+                    "suspicious_names": [f["name"] for f in findings[:3]],
+                    "total_processes": proc_scan.get("total_scanned", 0),
+                    "heavy_count": proc_scan.get("heavy_count", 0),
+                    "unusual_count": proc_scan.get("unusual_count", 0),
+                    "core_healthy": True,
+                }
+                self._cached_sec_ts = now_m
+            notifs = self.get_unified_notifications(limit=15)
+            rems = self.reminders.list_overdue_or_pending_work()
+            recent_tasks = [
+                {
+                    "input": str(t.get("raw_input", ""))[:44],
+                    "state": str(t.get("state", "")),
+                    "reply": str(t.get("result_message", ""))[:58],
+                }
+                for t in self.tasks.list_tasks()[:5]
+            ]
+            return 200, {
+                "system": sys_snap,
+                "security": self._cached_sec_report,
+                "notifications": notifs,
+                "reminders_count": len(rems),
+                "next_reminder": rems[0]["message"] if rems else "All clear",
+                "recent_tasks": recent_tasks,
+                "devices": self.devices.list_devices(),
+                "mode": self.get_companion_state().get("mode", "idle"),
+            }
         if method == "GET" and path == "/api/v1/processes":
             return 200, self.processes.scan_running_processes()
         if method == "GET" and path == "/api/v1/device-scan":
