@@ -881,6 +881,7 @@ final class PreetAppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate,
         }
 
         ensureCoreRunning()
+        ensureLoginStartupRegistered()
         startAxSocketServer()
         setupMenuBar()
         setupLockScreenObservers()
@@ -1404,37 +1405,49 @@ final class PreetAppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate,
         URLSession.shared.dataTask(with: req).resume()
     }
 
-    private func installLoginStartupAgent() {
-        guard let root = findBundleRoot() else { return }
-        let script = root.appendingPathComponent("installers/macos/install_startup_agent.sh")
-        if FileManager.default.fileExists(atPath: script.path) {
-            let p = Process()
-            p.executableURL = URL(fileURLWithPath: "/bin/zsh")
-            p.arguments = [script.path]
-            try? p.run()
-        } else {
-            let appExec = Bundle.main.executablePath ?? "/Applications/HJ-PREET.app/Contents/MacOS/HJ-PREET"
-            let agentsDir = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/LaunchAgents", isDirectory: true)
-            try? FileManager.default.createDirectory(at: agentsDir, withIntermediateDirectories: true)
-            let plistPath = agentsDir.appendingPathComponent("com.hj.preet.companion.plist")
-            let xml = """
-            <?xml version="1.0" encoding="UTF-8"?>
-            <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-            <plist version="1.0">
-            <dict>
-                <key>Label</key><string>com.hj.preet.companion</string>
-                <key>ProgramArguments</key><array><string>\(appExec)</string><string>--login-startup</string></array>
-                <key>RunAtLoad</key><true/>
-                <key>KeepAlive</key><false/>
-            </dict>
-            </plist>
-            """
-            try? xml.write(to: plistPath, atomically: true, encoding: .utf8)
-            let lc = Process()
-            lc.executableURL = URL(fileURLWithPath: "/bin/launchctl")
-            lc.arguments = ["load", "-w", plistPath.path]
-            try? lc.run()
+    private func ensureLoginStartupRegistered() {
+        let appExec = Bundle.main.executablePath ?? "/Applications/HJ-PREET.app/Contents/MacOS/HJ-PREET"
+        let plistPath = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/LaunchAgents/com.hj.preet.companion.plist")
+        if let existing = try? String(contentsOf: plistPath, encoding: .utf8),
+           existing.contains(appExec),
+           existing.contains("<key>RunAtLoad</key>") {
+            return
         }
+        installLoginStartupAgent()
+    }
+
+    private func installLoginStartupAgent() {
+        let appExec = Bundle.main.executablePath ?? "/Applications/HJ-PREET.app/Contents/MacOS/HJ-PREET"
+        let agentsDir = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/LaunchAgents", isDirectory: true)
+        let logsDir = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs", isDirectory: true)
+        try? FileManager.default.createDirectory(at: agentsDir, withIntermediateDirectories: true)
+        try? FileManager.default.createDirectory(at: logsDir, withIntermediateDirectories: true)
+        let plistPath = agentsDir.appendingPathComponent("com.hj.preet.companion.plist")
+        let xml = """
+        <?xml version="1.0" encoding="UTF-8"?>
+        <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+        <plist version="1.0">
+        <dict>
+            <key>Label</key><string>com.hj.preet.companion</string>
+            <key>ProgramArguments</key><array><string>\(appExec)</string><string>--login-startup</string></array>
+            <key>RunAtLoad</key><true/>
+            <key>KeepAlive</key><false/>
+            <key>StandardOutPath</key><string>\(logsDir.path)/HJ-PREET-Login.log</string>
+            <key>StandardErrorPath</key><string>\(logsDir.path)/HJ-PREET-Login.err.log</string>
+        </dict>
+        </plist>
+        """
+        try? xml.write(to: plistPath, atomically: true, encoding: .utf8)
+        let uid = getuid()
+        let bootout = Process()
+        bootout.executableURL = URL(fileURLWithPath: "/bin/launchctl")
+        bootout.arguments = ["bootout", "gui/\(uid)/com.hj.preet.companion"]
+        try? bootout.run()
+        bootout.waitUntilExit()
+        let bootstrap = Process()
+        bootstrap.executableURL = URL(fileURLWithPath: "/bin/launchctl")
+        bootstrap.arguments = ["bootstrap", "gui/\(uid)", plistPath.path]
+        try? bootstrap.run()
     }
 
     func applicationWillTerminate(_ notification: Notification) {

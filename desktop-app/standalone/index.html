@@ -169,16 +169,12 @@
       position: fixed; inset: 0; pointer-events: none; z-index: 3; opacity: 0.07;
       background: repeating-linear-gradient(to bottom, transparent 0px, transparent 2px, rgba(0, 0, 0, 0.35) 2px, rgba(0, 0, 0, 0.35) 4px);
     }
-    .tactical-strip {
-      display: flex; align-items: center; justify-content: center; gap: 6px; flex-wrap: wrap;
-      margin-bottom: 2px;
+    .hud-scan-btn {
+      padding: 2px 8px; border-radius: 999px; font-size: 9.5px; font-weight: 700; letter-spacing: 0.6px;
+      border: 1px solid rgba(56, 226, 255, 0.45); background: rgba(12, 34, 78, 0.85); color: var(--cyan);
+      cursor: pointer; transition: 0.16s ease;
     }
-    .tac-chip {
-      padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 600;
-      border: 1px solid rgba(56, 226, 255, 0.28); background: rgba(6, 17, 42, 0.72);
-      color: #cfe9ff; cursor: pointer; backdrop-filter: blur(12px); transition: 0.16s ease;
-    }
-    .tac-chip:hover { border-color: var(--cyan); color: var(--cyan); transform: translateY(-1px); }
+    .hud-scan-btn:hover { background: var(--cyan); color: #031024; }
     .corner-blast-btn.dragging {
       cursor: grabbing; transform: scale(1.12);
       border-color: #a78bfa; box-shadow: 0 0 36px rgba(56, 226, 255, 0.75), 0 0 18px rgba(167, 139, 250, 0.7);
@@ -453,7 +449,7 @@
 
   <div class="hud-wing right">
     <div class="hud-panel" onclick="openNotificationsPanel()">
-      <div class="hud-phead"><span>SECURITY &amp; DIAGNOSTICS</span><span id="idxSecBadge" style="color:var(--green)">CLEAN</span></div>
+      <div class="hud-phead"><span>SECURITY &amp; SYSTEM SCAN</span><div style="display:flex;align-items:center;gap:6px"><button class="hud-scan-btn" onclick="event.stopPropagation(); runSecurityScan()">⚡ SCAN</button><span id="idxSecBadge" style="color:var(--green)">CLEAN</span></div></div>
       <div class="hud-row"><span>Processes</span><span id="idxProcVal" class="hud-val">--</span></div>
       <div class="hud-row"><span>Heavy / Alert</span><span id="idxHeavyVal" class="hud-val">--</span></div>
       <div class="hud-row"><span>Core Engine</span><span class="hud-val" style="color:var(--green)">Offline Ready</span></div>
@@ -498,12 +494,6 @@
   </aside>
 
   <div class="voice-dock">
-    <div class="tactical-strip">
-      <button class="tac-chip" onclick="sendQuickCommand('study mode')">📚 Study</button>
-      <button class="tac-chip" onclick="sendQuickCommand('scan lan')">🔍 LAN Scan</button>
-      <button class="tac-chip" onclick="sendQuickCommand('organize downloads')">🧹 Organize</button>
-      <button class="tac-chip" onclick="sendQuickCommand('timer 1 minute')">⏱ Timer 1m</button>
-    </div>
     <div class="cmd-bar">
       <button id="micBtn" class="mic-btn" onclick="toggleMic()" title="Click or press Space to speak">🎙️</button>
       <div class="wave-bars" id="waveBars">
@@ -2165,6 +2155,24 @@
         const vm = document.getElementById("idxVoiceMode");
         if (vm) vm.textContent = String(appState.mode || "idle").toUpperCase();
       } catch (e) {}
+    }
+    async function runSecurityScan() {
+      const sb = document.getElementById("idxSecBadge");
+      if (sb) { sb.textContent = "SCANNING"; sb.style.color = "var(--cyan)"; }
+      showCaption("Running full system & security scan...");
+      try {
+        await refreshMainHudReports();
+        const rep = await api("/desktop-report");
+        const susp = Number(rep?.security?.suspicious_count || 0);
+        const total = rep?.security?.total_processes ?? 0;
+        const msg = susp > 0
+          ? `Sir, scan found ${susp} suspicious process alert across ${total} active processes.`
+          : `All clear, Sir. ${total} processes scanned, zero threats detected.`;
+        showCaption(msg);
+        speakOut(msg);
+      } catch (e) {
+        showCaption("Scan complete, Sir.");
+      }
     }
     setInterval(refreshMainHudReports, 2400);
 
