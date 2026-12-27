@@ -119,6 +119,8 @@ public class MainActivity extends Activity {
     private boolean characterVisible = true;
     private boolean isListening = false;
     private boolean isSpeaking = false;
+    private volatile boolean ttsReady = false;
+    private final Runnable ttsTimeoutRunnable = this::onSpeechFinished;
     private boolean torchOn = false;
     private ServerSocket remoteServerSocket = null;
     private volatile boolean remoteServerRunning = false;
@@ -406,6 +408,7 @@ public class MainActivity extends Activity {
     private void initFemaleTts() {
         tts = new TextToSpeech(this, status -> {
             if (status == TextToSpeech.SUCCESS) {
+                ttsReady = true;
                 tts.setLanguage(new Locale("en", "IN"));
                 tts.setPitch(1.02f);
                 tts.setSpeechRate(0.96f);
@@ -443,6 +446,7 @@ public class MainActivity extends Activity {
     }
 
     private void onSpeechFinished() {
+        handler.removeCallbacks(ttsTimeoutRunnable);
         handler.post(() -> {
             isSpeaking = false;
             lastSpeechEndedAt = System.currentTimeMillis();
@@ -539,20 +543,26 @@ public class MainActivity extends Activity {
     }
 
     private void speakForce(String text) {
+        handler.removeCallbacks(ttsTimeoutRunnable);
         lastSpokenText = text == null ? "" : text.toLowerCase(Locale.ROOT);
         isSpeaking = true;
         visualState = "speaking";
         stopListeningSync();
         runOnUiThread(() -> {
             statusPill.setText("  •  SPEAKING");
-            captionView.setText("PREET: " + text);
+            captionView.setText("SONAM: " + text);
         });
-        if (tts != null) {
+        long safeTimeout = Math.max(2000L, Math.min(9000L, (text == null ? 0 : text.length()) * 85L));
+        handler.postDelayed(ttsTimeoutRunnable, safeTimeout);
+        if (tts != null && ttsReady) {
             Bundle params = new Bundle();
             params.putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, 1.0f);
-            tts.speak(text, TextToSpeech.QUEUE_FLUSH, params, "preet_msg_" + System.currentTimeMillis());
+            int rc = tts.speak(text, TextToSpeech.QUEUE_FLUSH, params, "preet_msg_" + System.currentTimeMillis());
+            if (rc == TextToSpeech.ERROR) {
+                handler.postDelayed(this::onSpeechFinished, 1200);
+            }
         } else {
-            handler.postDelayed(this::onSpeechFinished, Math.max(1600, text.length() * 55L));
+            handler.postDelayed(this::onSpeechFinished, 1400);
         }
     }
 
@@ -615,9 +625,6 @@ public class MainActivity extends Activity {
                 LinearLayout.LayoutParams.MATCH_PARENT, screenH));
 
         stageView = new CharacterStageView(this);
-        stageView.setOnClickListener(v -> {
-            if (!halted) startVoiceInput();
-        });
         heroFrame.addView(stageView);
 
         LinearLayout topBar = new LinearLayout(this);
@@ -692,7 +699,15 @@ public class MainActivity extends Activity {
         micPill.setTextSize(16f);
         micPill.setPadding(dp(10), dp(7), dp(10), dp(7));
         micPill.setBackground(roundBox(Color.argb(190, 14, 42, 88), Color.argb(190, 56, 226, 255), 99, 1));
-        micPill.setOnClickListener(v -> startVoiceInput());
+        micPill.setOnClickListener(v -> {
+            if (halted) return;
+            handler.removeCallbacks(ttsTimeoutRunnable);
+            if (tts != null && isSpeaking) {
+                try { tts.stop(); } catch (Exception ignored) {}
+                isSpeaking = false;
+            }
+            startVoiceInput(true);
+        });
         inputRow.addView(micPill);
 
         targetPill = new TextView(this);
@@ -729,6 +744,16 @@ public class MainActivity extends Activity {
         textCommandInput.setBackgroundColor(Color.TRANSPARENT);
         textCommandInput.setPadding(dp(10), dp(8), dp(6), dp(8));
         textCommandInput.setTextSize(13.5f);
+        textCommandInput.setSingleLine(true);
+        textCommandInput.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEND);
+        textCommandInput.setOnEditorActionListener((tv, actionId, ev) -> {
+            String cmd = textCommandInput.getText().toString().trim();
+            if (!cmd.isEmpty()) {
+                textCommandInput.setText("");
+                handleCommand(cmd);
+            }
+            return true;
+        });
         inputRow.addView(textCommandInput, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
 
         TextView sendBtn = new TextView(this);
@@ -1000,6 +1025,24 @@ public class MainActivity extends Activity {
         pairVerifyBtn.setLayoutParams(vlp);
         pairVerifyBtn.setOnClickListener(v -> verifyPairingWithCore(coreUrlEt.getText().toString().trim(), pairCodeEt.getText().toString().trim()));
         list.addView(pairVerifyBtn);
+
+        TextView unlinkBtn = new TextView(this);
+        unlinkBtn.setText("🔌 Disconnect / Reset Link");
+        unlinkBtn.setTextColor(Color.rgb(253, 164, 175));
+        unlinkBtn.setTypeface(null, Typeface.BOLD);
+        unlinkBtn.setGravity(Gravity.CENTER);
+        unlinkBtn.setPadding(dp(14), dp(9), dp(14), dp(9));
+        unlinkBtn.setBackground(roundBox(Color.argb(140, 48, 12, 24), Color.argb(140, 244, 63, 94), 12, 1));
+        LinearLayout.LayoutParams ulp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        ulp.bottomMargin = dp(10);
+        unlinkBtn.setLayoutParams(ulp);
+        unlinkBtn.setOnClickListener(v -> {
+            prefs.edit().remove("core_url").remove("core_host_name").putBoolean("paired_verified", false).apply();
+            coreUrlEt.setText("");
+            updateLinkChipUi(false);
+            speak("Disconnected, Sir.");
+        });
+        list.addView(unlinkBtn);
 
         TextView notifBtn = new TextView(this);
         notifBtn.setText((isNotifAccessEnabled() ? "✓ Call & Message Sync: ON" : "⚠ Enable Call & Message Sync (Notification Access)"));
@@ -1637,36 +1680,46 @@ public class MainActivity extends Activity {
     }
 
     private void startVoiceInput() {
-        if (halted || isSpeaking) return;
+        startVoiceInput(false);
+    }
+
+    private void startVoiceInput(boolean manualTap) {
+        if (halted || (isSpeaking && !manualTap)) return;
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             speak("Sir, you haven't given me Microphone permission to do that.");
             requestMinimalPermissions();
             return;
         }
         if (speechRecognizer != null) {
-            if (isListening) return;
+            if (isListening) {
+                if (!manualTap) return;
+                stopListeningSync();
+            }
             Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
             intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
             intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-US");
             intent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
+            intent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3);
             try {
                 speechRecognizer.startListening(intent);
                 return;
             } catch (Exception ignored) {
                 isListening = false;
+                initContinuousSpeechRecognizer();
             }
         }
-        // Fallback dialog only if on-device SpeechRecognizer service is unavailable
+        if (!manualTap) return;
+        // Fallback dialog when user taps mic and background SpeechRecognizer is unavailable
         visualState = "listening";
         statusPill.setText("  •  LISTENING...");
         Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
         intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
         intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-US");
-        intent.putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak English command to PREET...");
+        intent.putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak command to SONAM...");
         try {
             startActivityForResult(intent, REQ_VOICE);
         } catch (Exception e) {
-            speak("Sir, voice recognition is unavailable.");
+            speak("Sir, voice recognition is unavailable on this device.");
         }
     }
 
