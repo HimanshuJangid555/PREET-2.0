@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HJ · PREET Desktop Companion</title>
+  <style>
+    :root {
+      --cyan: #7ee2ff;
+      --green: #4ade80;
+      --red: #f43f5e;
+      --text: #ebf6ff;
+      --muted: #8cb2cf;
+      --glass: rgba(7, 15, 32, 0.56);
+      --border: rgba(126, 226, 255, 0.24);
+    }
+    * { box-sizing: border-box; user-select: none; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+      background: radial-gradient(circle at 50% 34%, #102b63 0%, #07132d 58%, #030816 100%);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif;
+    }
+    canvas.layer {
+      position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none;
+    }
+    .widget {
+      position: fixed;
+      border-radius: 16px;
+      background: var(--glass);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--border);
+      padding: 12px 15px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+      transition: border-color 0.2s, box-shadow 0.2s, opacity 0.42s cubic-bezier(0.16, 1, 0.3, 1), transform 0.42s cubic-bezier(0.16, 1, 0.3, 1);
+      overflow: hidden;
+      z-index: 5;
+      min-width: 288px;
+    }
+    .widget.hidden { opacity: 0; pointer-events: none; transform: translateY(-10px) scale(0.96); }
+    body.customizing .widget {
+      border-color: rgba(126, 226, 255, 0.72);
+      box-shadow: 0 0 24px rgba(126, 226, 255, 0.22);
+      cursor: move;
+      resize: both;
+    }
+    .w-head {
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 10.5px; letter-spacing: 1.4px; text-transform: uppercase;
+      color: var(--cyan); font-weight: 700; margin-bottom: 8px;
+      white-space: nowrap;
+    }
+    .w-hide {
+      display: none; border: 1px solid var(--border); background: rgba(15, 32, 60, 0.8);
+      color: var(--text); border-radius: 6px; padding: 2px 7px; font-size: 10px; cursor: pointer;
+    }
+    body.customizing .w-hide { display: inline-block; }
+    .big-clock { font-size: 30px; font-weight: 300; letter-spacing: 1px; line-height: 1.05; white-space: nowrap; }
+    .sub-date { font-size: 11px; color: var(--muted); margin-top: 3px; letter-spacing: 0.7px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 12px; margin: 5px 0 3px; flex-wrap: nowrap; }
+    .row > span:first-child { white-space: nowrap; flex-shrink: 0; color: var(--muted); }
+    .val { color: var(--cyan); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: right; min-width: 0; }
+    .bar { width: 100%; height: 5px; border-radius: 99px; background: rgba(255,255,255,0.08); overflow: hidden; margin-bottom: 6px; }
+    .bar > div { height: 100%; background: linear-gradient(90deg, #38bdf8, #7ee2ff); border-radius: 99px; transition: width 0.5s ease; }
+
+    .customize-bar {
+      position: fixed; top: 18px; left: 50%; transform: translateX(-50%);
+      display: none; gap: 10px; align-items: center; z-index: 30;
+      padding: 8px 16px; border-radius: 999px;
+      background: rgba(6, 15, 34, 0.92); border: 1px solid var(--cyan);
+      box-shadow: 0 10px 30px rgba(0,0,0,0.5); font-size: 12px;
+    }
+    body.customizing .customize-bar { display: flex; }
+    .pill-btn {
+      border: 1px solid rgba(126,226,255,0.4); background: rgba(12,26,54,0.85); color: var(--text);
+      padding: 5px 12px; border-radius: 999px; font-size: 11.5px; cursor: pointer;
+    }
+    .pill-btn.primary { border-color: var(--cyan); color: var(--cyan); font-weight: 600; }
+
+    .skip-btn {
+      position: fixed; right: 24px; bottom: 26px; z-index: 25;
+      display: none; padding: 8px 16px; border-radius: 999px;
+      background: rgba(8, 18, 38, 0.85); border: 1px solid rgba(126,226,255,0.55);
+      color: var(--cyan); font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    .skip-btn.visible { display: inline-block; }
+
+    .caption-float {
+      position: fixed; bottom: 26px; left: 50%; transform: translateX(-50%);
+      max-width: 720px; padding: 7px 16px; border-radius: 999px;
+      background: rgba(6, 14, 30, 0.72); border: 1px solid var(--border);
+      font-size: 12.5px; z-index: 12; transition: opacity 0.25s; pointer-events: none;
+    }
+    .caption-float.empty { opacity: 0; }
+    .brand-foot {
+      position: fixed; right: 18px; bottom: 10px; font-size: 10.5px; color: var(--muted); z-index: 4; opacity: 0.75; transition: opacity 0.28s;
+    }
+    .corner-blast-btn {
+      position: fixed; right: 22px; bottom: 22px; z-index: 45;
+      width: 52px; height: 52px; padding: 0; border-radius: 50%;
+      border: 1.8px solid rgba(56, 226, 255, 0.72);
+      background: radial-gradient(circle at 35% 30%, rgba(18, 48, 98, 0.92), rgba(4, 12, 32, 0.95));
+      color: #ebf6ff; display: grid; place-items: center; cursor: grab;
+      backdrop-filter: blur(16px);
+      box-shadow: 0 0 26px rgba(56, 226, 255, 0.35), inset 0 0 12px rgba(56, 226, 255, 0.18);
+      transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s ease, border-color 0.2s ease;
+      touch-action: none;
+    }
+    .hud-corners::before, .hud-corners::after {
+      content: ""; position: fixed; width: 20px; height: 20px; pointer-events: none; z-index: 6; opacity: 0.4;
+    }
+    .hud-corners::before { bottom: 14px; left: 14px; border-bottom: 1.5px solid var(--cyan); border-left: 1.5px solid var(--cyan); }
+    .hud-corners::after { bottom: 14px; right: 14px; border-bottom: 1.5px solid var(--cyan); border-right: 1.5px solid var(--cyan); }
+    body.native-dock-active .corner-blast-btn { display: none; }
+    .corner-blast-btn:hover { border-color: #38e2ff; box-shadow: 0 0 28px rgba(56, 226, 255, 0.45); }
+    .corner-blast-btn.dragging {
+      cursor: grabbing; transform: scale(1.12);
+      border-color: #a78bfa; box-shadow: 0 0 36px rgba(56, 226, 255, 0.75), 0 0 18px rgba(167, 139, 250, 0.7);
+    }
+    .corner-blast-btn.blast-landed { transform: scale(0.95); box-shadow: 0 0 42px rgba(56, 226, 255, 0.9); }
+  </style>
+</head>
+<body>
+  <canvas id="stageCanvas" class="layer"></canvas>
+  <canvas id="webglCanvas" class="layer"></canvas>
+
+  <div id="customizeBar" class="customize-bar">
+    <span>Drag widgets or drag PREET • Scroll on stage to resize PREET</span>
+    <button class="pill-btn" onclick="resetLayout()">Reset Layout</button>
+    <button class="pill-btn primary" onclick="finishCustomize()">✓ Save &amp; Lock to Desktop</button>
+  </div>
+
+  <div class="hud-corners"></div>
+  <button id="skipBtn" class="skip-btn" onclick="skipIntroNow()">Skip Intro →</button>
+  <div id="captionFloat" class="caption-float empty"></div>
+  <button id="cornerDockBtn" class="corner-blast-btn" title="Cyber Eye: Tap to Show/Hide Desktop Items • Drag anywhere"></button>
+
+  <!-- Movable / Resizable Live OS Widgets -->
+  <section id="w-clock" class="widget" data-key="clock">
+    <div class="w-head"><span>HJ · PREET HOST</span><button class="w-hide" onclick="hideWidget('clock')">Hide</button></div>
+    <div id="cTime" class="big-clock">--:--</div>
+    <div id="cDate" class="sub-date">---</div>
+    <div id="cHost" class="sub-date" style="margin-top:6px;color:var(--cyan)">Loading host...</div>
+  </section>
+
+  <section id="w-telemetry" class="widget" data-key="telemetry">
+    <div class="w-head"><span>SYSTEM TELEMETRY</span><button class="w-hide" onclick="hideWidget('telemetry')">Hide</button></div>
+    <div class="row"><span>CPU Temp</span><span id="tTempVal" class="val">--</span></div>
+    <div class="row"><span>Processor</span><span id="tCpuName" class="val">--</span></div>
+    <div class="row"><span>CPU Load</span><span id="tCpuVal" class="val">--%</span></div>
+    <div class="bar"><div id="tCpuBar" style="width:0%"></div></div>
+    <div class="row"><span>Memory (RAM)</span><span id="tRamVal" class="val">--</span></div>
+    <div class="bar"><div id="tRamBar" style="width:0%"></div></div>
+    <div class="row"><span>GPU</span><span id="tGpuVal" class="val">--</span></div>
+    <div class="row"><span>Storage Free</span><span id="tDiskVal" class="val">--</span></div>
+    <div class="row"><span>Battery</span><span id="tBatVal" class="val">--</span></div>
+    <div class="row"><span>Uptime</span><span id="nUpTime" class="val">--</span></div>
+  </section>
+
+  <section id="w-status" class="widget" data-key="status">
+    <div class="w-head"><span>PREET RUNTIME</span><button class="w-hide" onclick="hideWidget('status')">Hide</button></div>
+    <div class="row"><span>PREET Core</span><span id="sCore" class="val" style="color:var(--green)">Online</span></div>
+    <div class="row"><span>Mode</span><span id="sMode" class="val">IDLE</span></div>
+    <div class="row"><span>Devices</span><span id="sDevs" class="val">--</span></div>
+  </section>
+
+  <section id="w-link" class="widget hidden" data-key="link">
+    <div class="w-head"><span>SONAM CONNECTED</span><button class="w-hide" onclick="hideWidget('link')">Hide</button></div>
+    <div class="row"><span>Device</span><span id="lNode" class="val">SONAM</span></div>
+    <div class="row"><span>Status</span><span id="lStatus" class="val" style="color:var(--green)">CONNECTED</span></div>
+    <div class="row"><span>Battery</span><span id="lBattery" class="val">--</span></div>
+    <div class="row"><span>Storage Free</span><span id="lStorage" class="val">--</span></div>
+  </section>
+
+  <div class="brand-foot">HJ · PREET v2.0.0 • Created by Himanshu Sharma · <a style="color:#5ce1ff;text-decoration:none" href="https://github.com/HimanshuJangid555" target="_blank">GitHub ↗</a> · <a style="color:#a5f3fc;text-decoration:none" href="https://github.com/HimanshuJangid555/PREET" target="_blank">Repository ↗</a></div>
+
+  <script src="/preet_engine.js"></script>
+  <script>
+    const API = (window.location.origin.startsWith("http") && window.location.port === "8765")
+      ? "/api/v1"
+      : "http://127.0.0.1:8765/api/v1";
+    const hasNative = !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.preetSetCustomizeMode);
+
+    let currentConfig = null;
+    let lastSeq = 0;
+    let lastEventSeq = 0;
+    let lastIntroNonce = 0;
+    let customizing = false;
+    let introPlayed = false;
+
+    const engine = new window.PreetCharacterEngine({
+      stageCanvas: document.getElementById("stageCanvas"),
+      webglCanvas: document.getElementById("webglCanvas"),
+      avatarUrl: "/preet_avatar.png",
+      onIntroComplete: () => {
+        document.getElementById("skipBtn").classList.remove("visible");
+      },
+    });
+
+    function skipIntroNow() {
+      engine.skipIntro();
+      document.getElementById("skipBtn").classList.remove("visible");
+    }
+
+    let dockCtrl = null;
+
+    function applyConfig(cfg) {
+      currentConfig = cfg;
+      engine.setConfig(cfg);
+      const showItems = !!cfg.desktop_items_visible;
+      document.body.classList.toggle("items-shown", showItems);
+      document.body.classList.toggle("native-dock-active", !!hasNative);
+      const btn = document.getElementById("cornerDockBtn");
+      if (btn && window.renderCyberEyeIcon) window.renderCyberEyeIcon(btn, showItems);
+      if (dockCtrl && cfg.dock_btn) dockCtrl.applyPos(cfg.dock_btn.x, cfg.dock_btn.y);
+      const widgets = cfg.widgets || {};
+      const sw = window.innerWidth;
+      const sh = window.innerHeight;
+      const charCx = sw * (cfg.character?.x ?? 0.5);
+      const safeRadius = Math.min(sw, sh) * 0.30; // Keep details strictly outside PREET character radius
+
+      let stackCursorY = 20;
+      for (const key of ["clock", "telemetry", "status", "link"]) {
+        const el = document.getElementById("w-" + key);
+        const w = widgets[key];
+        if (!el || !w) continue;
+        if (key === "link") {
+          if (el.dataset.sonamOnline !== "1") el.classList.add("hidden");
+          else el.classList.toggle("hidden", w.visible === false);
+        } else {
+          el.classList.toggle("hidden", w.visible === false);
+        }
+        const wWidth = Math.max(296, Number(w.w || 304));
+        let wx = Number(w.x || 20);
+        let wy = Number(w.y || stackCursorY);
+        // Keep default widgets away from centered character, never overlap vertically, and never clip single-line info!
+        if (!customizing) {
+          if (wx + wWidth > sw - 150) {
+            wx = 20;
+          }
+          const cxDist = Math.abs((wx + wWidth * 0.5) - charCx);
+          if (cxDist < safeRadius) {
+            wx = Math.max(12, charCx - safeRadius - wWidth);
+          }
+          el.style.width = wWidth + "px";
+          el.style.height = "auto";
+          wy = Math.max(wy, stackCursorY);
+          el.style.left = Math.max(10, Math.min(sw - wWidth - 10, wx)) + "px";
+          el.style.top = Math.max(12, Math.min(sh - 120, wy)) + "px";
+          if (w.visible !== false) {
+            stackCursorY = wy + el.offsetHeight + 10;
+          }
+        } else {
+          el.style.left = Math.max(10, Math.min(sw - wWidth - 10, wx)) + "px";
+          el.style.top = Math.max(12, Math.min(sh - 80, wy)) + "px";
+          el.style.width = wWidth + "px";
+          if (w.h) el.style.height = "auto";
+        }
+      }
+      document.getElementById("sLock").textContent = cfg.lock_screen_privacy ? "Protected" : "Standard";
+    }
+
+    function setCustomizing(on) {
+      customizing = !!on;
+      document.body.classList.toggle("customizing", customizing);
+    }
+
+    async function saveConfigPatch(patch) {
+      const res = await fetch(API + "/companion/config", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(patch),
+      });
+      const updated = await res.json();
+      applyConfig(updated);
+    }
+
+    async function hideWidget(key) {
+      if (!currentConfig) return;
+      const w = { ...currentConfig.widgets };
+      w[key] = { ...w[key], visible: false };
+      await saveConfigPatch({ widgets: w });
+    }
+
+    async function resetLayout() {
+      await saveConfigPatch({
+        character: { x: 0.50, y: 0.52, scale: 1.0, visible: true },
+        widgets: {
+          clock: { visible: true, x: 20, y: 20, w: 304, h: 116 },
+          telemetry: { visible: true, x: 20, y: 146, w: 304, h: 228 },
+          network: { visible: true, x: 20, y: 384, w: 304, h: 150 },
+          status: { visible: true, x: 20, y: 544, w: 304, h: 152 },
+          link: { visible: true, x: 20, y: 706, w: 304, h: 152 },
+        },
+      });
+    }
+
+    async function finishCustomize() {
+      // Collect current widget bounding boxes and save
+      if (currentConfig) {
+        const widgets = { ...currentConfig.widgets };
+        for (const el of document.querySelectorAll(".widget")) {
+          const k = el.dataset.key;
+          if (!widgets[k]) continue;
+          const r = el.getBoundingClientRect();
+          widgets[k] = { ...widgets[k], x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) };
+        }
+        await saveConfigPatch({ widgets, character: engine.state.characterPos });
+      }
+      await fetch(API + "/companion/event", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ customize_mode: false }),
+      });
+      setCustomizing(false);
+      if (hasNative) window.webkit.messageHandlers.preetSetCustomizeMode.postMessage(false);
+    }
+
+    // Widget dragging + Character dragging in customize mode
+    let dragTarget = null;
+    let dragMode = null; // "widget" | "character"
+    let dragOffX = 0, dragOffY = 0;
+
+    document.addEventListener("mousedown", (e) => {
+      if (!customizing) return;
+      const wEl = e.target.closest(".widget");
+      if (wEl) {
+        const r = wEl.getBoundingClientRect();
+        // Skip drag if user clicked bottom-right resize corner or Hide button
+        if (e.target.closest(".w-hide") || (e.clientX > r.right - 18 && e.clientY > r.bottom - 18)) return;
+        dragMode = "widget";
+        dragTarget = wEl;
+        dragOffX = e.clientX - r.left;
+        dragOffY = e.clientY - r.top;
+      } else if (!e.target.closest("#customizeBar") && !e.target.closest("#skipBtn")) {
+        dragMode = "character";
+        dragOffX = e.clientX;
+        dragOffY = e.clientY;
+      }
+    });
+
+    document.addEventListener("mousemove", (e) => {
+      if (!dragMode) return;
+      if (dragMode === "widget" && dragTarget) {
+        dragTarget.style.left = Math.max(8, e.clientX - dragOffX) + "px";
+        dragTarget.style.top = Math.max(8, e.clientY - dragOffY) + "px";
+      } else if (dragMode === "character") {
+        const dx = (e.clientX - dragOffX) / window.innerWidth;
+        const dy = (e.clientY - dragOffY) / window.innerHeight;
+        dragOffX = e.clientX;
+        dragOffY = e.clientY;
+        engine.state.characterPos.x = Math.max(0.15, Math.min(0.85, engine.state.characterPos.x + dx));
+        engine.state.characterPos.y = Math.max(0.20, Math.min(0.82, engine.state.characterPos.y + dy));
+      }
+    });
+
+    document.addEventListener("mouseup", () => {
+      dragMode = null;
+      dragTarget = null;
+    });
+
+    document.addEventListener("wheel", (e) => {
+      if (!customizing) return;
+      const delta = e.deltaY < 0 ? 0.05 : -0.05;
+      engine.state.characterPos.scale = Math.max(0.55, Math.min(1.55, Number((engine.state.characterPos.scale + delta).toFixed(2))));
+    }, { passive: true });
+
+    // Real-time Clock Tick
+    setInterval(() => {
+      const now = new Date();
+      document.getElementById("cTime").textContent = now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+      document.getElementById("cDate").textContent = now.toLocaleDateString([], { weekday: "long", month: "short", day: "numeric" }).toUpperCase();
+    }, 1000);
+
+    // Real OS Telemetry Poll (every 2s, pauses automatically when session locked)
+    async function refreshTelemetry() {
+      if (engine.state.sessionLocked) return;
+      try {
+        const si = await (await fetch(API + "/system-info")).json();
+        const dev = si.device || {};
+        const os = si.os || {};
+        const cpu = si.processor || {};
+        const mem = si.memory || {};
+        const gpu = si.graphics || {};
+        const stor = si.storage || {};
+        const bat = si.battery;
+        const net = si.network || {};
+        const perf = si.performance || {};
+
+        document.getElementById("cHost").textContent = `${dev.manufacturer || ""} ${dev.model || ""} • ${os.system || "OS"} ${os.version || ""}`;
+        document.getElementById("tTempVal").textContent = perf.cpu_temperature || "Nominal";
+        document.getElementById("tCpuName").textContent = String(cpu.name || "Processor").replace(/\(R\)|\(TM\)|CPU\s*@.*$/gi, "").trim();
+        const cpuPct = typeof cpu.usage_percent === "number" ? cpu.usage_percent : 0;
+        document.getElementById("tCpuVal").textContent = typeof cpu.usage_percent === "number" ? `${cpu.usage_percent}%` : "Unavailable";
+        document.getElementById("tCpuBar").style.width = Math.min(100, cpuPct) + "%";
+
+        const ramPct = typeof mem.used_percent === "number" ? mem.used_percent : 0;
+        document.getElementById("tRamVal").textContent = `${mem.used_gb ?? "?"} / ${mem.total_gb ?? "?"} GB`;
+        document.getElementById("tRamBar").style.width = Math.min(100, ramPct) + "%";
+
+        const gpuShort = typeof gpu === "object"
+          ? String((gpu.gpus || ["GPU"])[0]).replace(/\s+(Graphics|Series)\b/gi, "")
+          : String(gpu);
+        document.getElementById("tGpuVal").textContent = `${gpuShort}${typeof gpu === "object" && typeof gpu.usage === "number" ? " (" + gpu.usage + "%)" : ""}`;
+        document.getElementById("tDiskVal").textContent = `${stor.free_gb ?? "?"} / ${stor.total_gb ?? "?"} GB`;
+        document.getElementById("tBatVal").textContent = (bat && typeof bat === "object") ? `${bat.percent}% (${bat.status})` : String(bat || "Unavailable");
+        document.getElementById("nUpTime").textContent = perf.uptime || "--";
+      } catch {}
+    }
+
+    // Real-Time Companion State Sync (280ms lightweight poll with seq check)
+    async function pollCompanionState() {
+      try {
+        const res = await (await fetch(API + "/companion/state")).json();
+        const st = res.state || {};
+        const cfg = res.config || {};
+        if (!currentConfig || st.seq !== lastSeq) {
+          lastSeq = st.seq || 0;
+          applyConfig(cfg);
+          setCustomizing(!!st.customize_mode);
+
+          // Lock screen privacy check: never play intro on unlock!
+          const locked = !!st.session_locked;
+          document.body.style.opacity = locked ? "0" : "1";
+          engine.setRuntimeState({
+            mode: st.mode,
+            expression: st.expression,
+            gesture: st.gesture,
+            audioLevel: st.audio_level,
+            halted: !!res.force_halted,
+            sessionLocked: locked,
+          });
+
+          const capEl = document.getElementById("captionFloat");
+          if (st.caption) {
+            capEl.textContent = "PREET: " + st.caption;
+            capEl.classList.remove("empty");
+          } else {
+            capEl.classList.add("empty");
+          }
+          document.getElementById("sMode").textContent = (res.force_halted ? "HALTED" : (st.mode || "IDLE")).toUpperCase();
+          document.getElementById("sCore").textContent = res.force_halted ? "Halted" : "Online";
+
+          // Paired devices online count + 5th SONAM Live Card (shown only when connected)
+          const devs = res.devices || [];
+          const online = devs.filter((d) => d.is_online).length;
+          document.getElementById("sDevs").textContent = `${online}/${devs.length} Online`;
+
+          const sonam = devs.find((d) => (d.node_role || "").toLowerCase() === "sonam" || d.platform === "android");
+          const linkEl = document.getElementById("w-link");
+          if (sonam && sonam.is_online) {
+            if (linkEl) {
+              linkEl.dataset.sonamOnline = "1";
+              linkEl.classList.remove("hidden");
+            }
+            document.getElementById("lNode").textContent = sonam.label || "SONAM";
+            const stEl = document.getElementById("lStatus");
+            stEl.textContent = "CONNECTED";
+            stEl.style.color = "var(--green)";
+            document.getElementById("lBattery").textContent = (typeof sonam.battery_pct === "number" && sonam.battery_pct >= 0)
+              ? `${sonam.battery_pct}%${sonam.is_charging ? " ⚡" : ""}`
+              : "--";
+            document.getElementById("lStorage").textContent = typeof sonam.storage_free_gb === "number" ? `${sonam.storage_free_gb} GB` : "--";
+          } else if (linkEl) {
+            linkEl.dataset.sonamOnline = "0";
+            linkEl.classList.add("hidden");
+          }
+
+          // Corner HUD Toast on link_restored (when toggle ON & unlocked)
+          const toggles = res.toggles || {};
+          const events = Array.isArray(res.events) ? res.events : [];
+          for (const ev of events) {
+            if (!ev || !ev.seq || ev.seq <= lastEventSeq) continue;
+            lastEventSeq = ev.seq;
+            if (ev.event_type === "link_restored" && toggles.corner_hud_toast !== false && !locked) {
+              const p = ev.payload || {};
+              engine.showCornerConnectedToast(p.label || "SONAM", p.battery_pct, false);
+            } else if (ev.event_type === "link_lost" && toggles.corner_hud_toast !== false && !locked) {
+              const p = ev.payload || {};
+              engine.showCornerConnectedToast(p.label || "SONAM", -1, true);
+            } else if ((ev.event_type === "incoming_call" || ev.event_type === "incoming_message" || ev.event_type === "timer_expired") && !locked) {
+              const p = ev.payload || {};
+              if (ev.event_type === "timer_expired") {
+                capEl.textContent = `⏱ ${p.message || "Timer finished!"}`;
+              } else {
+                const isCall = ev.event_type === "incoming_call";
+                capEl.textContent = isCall
+                  ? `📞 Incoming ${p.source_app || "Phone"} Call: ${p.caller_name || "Unknown"}`
+                  : `💬 ${p.source_app || "SMS"} from ${p.sender || "Contact"}: ${p.preview || ""}`;
+              }
+              capEl.classList.remove("empty");
+            }
+          }
+
+          // Trigger startup assembly ONLY at login boot (?intro=1) OR explicit replay button
+          const wantsIntro = new URLSearchParams(window.location.search).get("intro") === "1";
+          if (!introPlayed && wantsIntro && cfg.startup_animation_enabled && !locked) {
+            introPlayed = true;
+            lastIntroNonce = st.replay_intro_nonce || 0;
+            document.getElementById("skipBtn").classList.add("visible");
+            engine.startIntro(cfg.startup_duration_sec || 6.5);
+          } else if ((st.replay_intro_nonce || 0) > lastIntroNonce && !locked) {
+            lastIntroNonce = st.replay_intro_nonce;
+            introPlayed = true;
+            document.getElementById("skipBtn").classList.add("visible");
+            engine.startIntro(cfg.startup_duration_sec || 6.5);
+          }
+        } else {
+          // Always pass smooth audio level while active
+          engine.setRuntimeState({ audioLevel: st.audio_level, mode: st.mode });
+        }
+      } catch {}
+    }
+
+    // Native macOS Lock/Unlock & Big Blast hooks from AppLauncher
+    window.__preetNativeEvent = (ev, payload) => {
+      if (ev === "sessionLocked") {
+        engine.setRuntimeState({ sessionLocked: true });
+        document.body.style.opacity = "0";
+      } else if (ev === "sessionUnlocked") {
+        // Explicit rule: NEVER replay startup dot animation on screen unlock!
+        engine.skipIntro();
+        engine.setRuntimeState({ sessionLocked: false });
+        document.body.style.opacity = "1";
+      } else if (ev === "customizeMode") {
+        setCustomizing(!!payload?.active);
+      } else if (ev === "dragSpark" && payload) {
+        engine.addDragSpark(Number(payload.x || 0), Number(payload.y || 0));
+      } else if (ev === "desktopItemsChanged" && payload) {
+        applyAppConfig({ ...currentConfig, desktop_items_visible: !!payload.visible });
+      }
+    };
+
+    dockCtrl = window.attachCornerBlastButton(document.getElementById("cornerDockBtn"), engine, {
+      onClick: () => {
+        const next = !(currentConfig?.desktop_items_visible);
+        saveConfigPatch({ desktop_items_visible: next });
+      },
+      onMove: (x, y) => saveConfigPatch({ dock_btn: { x, y } }),
+    });
+
+    pollCompanionState();
+    refreshTelemetry();
+    setInterval(pollCompanionState, 280);
+    setInterval(refreshTelemetry, 2000);
+  </script>
+</body>
+</html>

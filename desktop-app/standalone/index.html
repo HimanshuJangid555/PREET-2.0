@@ -1,0 +1,1951 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PREET v2.0.0 — HJ</title>
+  <style>
+    :root {
+      --bg: #030a1e;
+      --cyan: #38e2ff;
+      --violet: #a78bfa;
+      --green: #4ade80;
+      --red: #f43f5e;
+      --amber: #fbbf24;
+      --text: #f4f9ff;
+      --muted: #9bc0e6;
+      --glass: rgba(8, 22, 54, 0.72);
+      --border: rgba(56, 226, 255, 0.34);
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+      background: radial-gradient(circle at 50% 34%, #103274 0%, #061538 52%, #020818 100%);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif;
+    }
+    canvas.layer {
+      position: fixed; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none;
+    }
+
+    /* Top Brand Wordmark matching mockups */
+    .brand-hero {
+      position: fixed; top: 14px; left: 50%; transform: translateX(-50%);
+      z-index: 32; text-align: center; pointer-events: none; transition: opacity 0.3s;
+    }
+    .brand-wordmark {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      font-size: 24px; font-weight: 800; font-style: italic; letter-spacing: 3.5px;
+      color: #ffffff;
+      text-shadow: 0 0 18px rgba(56, 226, 255, 0.65);
+    }
+    .brand-tagline {
+      font-size: 9.5px; letter-spacing: 3.4px; color: var(--muted); font-weight: 600;
+      margin-top: 2px; text-transform: uppercase;
+    }
+
+    .owner-pill {
+      position: fixed; top: 18px; left: 20px; z-index: 35;
+      height: 42px; padding: 0 16px; border-radius: 999px;
+      border: 1px solid var(--border); background: var(--glass); color: var(--text);
+      display: inline-flex; align-items: center; gap: 9px; cursor: pointer; font-size: 12.5px; font-weight: 600;
+      backdrop-filter: blur(16px); box-shadow: 0 0 22px rgba(56, 226, 255, 0.14);
+      transition: opacity 0.3s, transform 0.18s, border-color 0.2s;
+    }
+    .owner-pill:hover { border-color: var(--cyan); color: var(--cyan); transform: scale(1.03); }
+    .owner-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); box-shadow: 0 0 10px var(--green); }
+    .link-chip {
+      margin-left: 4px; padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 700;
+      border: 1px solid rgba(56, 226, 255, 0.3); background: rgba(6, 17, 42, 0.85); color: var(--muted);
+    }
+    .link-chip.online { color: var(--green); border-color: rgba(74, 222, 128, 0.55); box-shadow: 0 0 12px rgba(74, 222, 128, 0.25); }
+    .link-chip.offline { color: #fbbf24; border-color: rgba(251, 191, 36, 0.45); }
+    .target-pill {
+      padding: 6px 11px; border-radius: 999px; border: 1px solid rgba(56, 226, 255, 0.4);
+      background: rgba(10, 26, 62, 0.86); color: var(--cyan); font-size: 11.5px; font-weight: 700;
+      cursor: pointer; white-space: nowrap; flex-shrink: 0; transition: 0.16s ease;
+    }
+    .target-pill:hover { border-color: var(--cyan); background: rgba(56, 226, 255, 0.18); }
+    .target-pill.sonam { color: #a78bfa; border-color: rgba(167, 139, 250, 0.6); }
+    .target-pill.preet { color: #4ade80; border-color: rgba(74, 222, 128, 0.6); }
+    .glass-card.call-card {
+      padding: 12px; border-radius: 14px; background: rgba(10, 24, 56, 0.92);
+      border: 1px solid rgba(56, 226, 255, 0.55); box-shadow: 0 0 24px rgba(56, 226, 255, 0.22);
+    }
+    .badge-row { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--cyan); margin-bottom: 6px; }
+    .call-card h3 { margin: 2px 0 4px; font-size: 15px; }
+    .call-card .muted { margin: 0 0 10px; font-size: 12px; color: var(--muted); }
+    .btn-row { display: flex; gap: 8px; }
+    .btn-accept {
+      flex: 1; padding: 8px 10px; border-radius: 10px; border: none; cursor: pointer; font-weight: 700; font-size: 12px;
+      background: linear-gradient(90deg, #22c55e, #4ade80); color: #02140a;
+    }
+    .btn-reject {
+      flex: 1; padding: 8px 10px; border-radius: 10px; border: 1px solid rgba(244, 63, 94, 0.6); cursor: pointer;
+      font-weight: 700; font-size: 12px; background: rgba(244, 63, 94, 0.16); color: #fda4af;
+    }
+
+    .corner-settings-btn {
+      position: fixed; top: 18px; right: 20px; z-index: 35;
+      height: 42px; padding: 0 18px; border-radius: 999px;
+      border: 1px solid var(--border); background: var(--glass); color: var(--text);
+      display: inline-flex; align-items: center; gap: 7px; cursor: pointer; font-size: 13px; font-weight: 600;
+      backdrop-filter: blur(16px); box-shadow: 0 0 22px rgba(56, 226, 255, 0.14);
+      transition: opacity 0.3s, transform 0.18s, border-color 0.2s;
+    }
+    .corner-settings-btn:hover { border-color: var(--cyan); color: var(--cyan); transform: scale(1.04); }
+    .corner-notif-btn {
+      position: fixed; top: 18px; right: 148px; z-index: 35;
+      height: 42px; padding: 0 15px; border-radius: 999px;
+      border: 1px solid var(--border); background: var(--glass); color: var(--text);
+      display: inline-flex; align-items: center; gap: 7px; cursor: pointer; font-size: 13px; font-weight: 600;
+      backdrop-filter: blur(16px); box-shadow: 0 0 22px rgba(56, 226, 255, 0.14);
+      transition: opacity 0.3s, transform 0.18s, border-color 0.2s;
+    }
+    .corner-notif-btn:hover { border-color: var(--cyan); color: var(--cyan); transform: scale(1.04); }
+    .notif-badge {
+      display: none; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px;
+      background: #ef4444; color: #fff; font-size: 10.5px; font-weight: 800; align-items: center; justify-content: center;
+    }
+    .notif-badge.show { display: inline-flex; }
+    .notif-section-title {
+      font-size: 10.5px; letter-spacing: 1.2px; text-transform: uppercase; font-weight: 800;
+      color: var(--cyan); margin: 8px 0 6px;
+    }
+    @keyframes notifSlideIn {
+      from { opacity: 0; transform: translateX(-14px) scale(0.98); }
+      to { opacity: 1; transform: translateX(0) scale(1); }
+    }
+    .notif-card {
+      position: relative; border-radius: 12px; padding: 10px 28px 10px 12px; margin-bottom: 8px;
+      background: rgba(10, 26, 60, 0.84); border: 1px solid rgba(56, 226, 255, 0.34);
+      animation: notifSlideIn 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .notif-card.sonam { border-color: rgba(74, 222, 128, 0.52); background: rgba(8, 34, 48, 0.88); }
+    .notif-close-x {
+      position: absolute; top: 6px; right: 7px; width: 20px; height: 20px; border-radius: 50%;
+      border: 1px solid rgba(255,255,255,0.18); background: rgba(255,255,255,0.06);
+      color: #cbd5e1; font-size: 11px; line-height: 1; cursor: pointer; display: grid; place-items: center;
+    }
+    .notif-close-x:hover { border-color: #f43f5e; color: #fda4af; background: rgba(244,63,94,0.2); }
+    .notif-reply-row { display: flex; gap: 6px; margin-top: 7px; }
+    .notif-reply-row input {
+      flex: 1; background: rgba(4, 12, 30, 0.85); border: 1px solid rgba(56, 226, 255, 0.32);
+      border-radius: 8px; padding: 5px 8px; color: #ebf6ff; font-size: 11.5px; outline: none;
+    }
+
+    /* Bottom Neon Voice & Command Bar matching Futuristic Dashboard / Listening UI */
+    .voice-dock {
+      position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+      z-index: 25; display: flex; flex-direction: column; align-items: center; gap: 8px;
+      width: min(760px, 92vw); transition: opacity 0.3s;
+    }
+    body.fullscreen-pure:not(.items-shown) .owner-pill,
+    body.fullscreen-pure:not(.items-shown) .corner-notif-btn,
+    body.fullscreen-pure:not(.items-shown) .corner-settings-btn,
+    body.fullscreen-pure:not(.items-shown) .brand-hero,
+    body.fullscreen-pure:not(.items-shown) .voice-dock {
+      opacity: 0;
+      pointer-events: none;
+    }
+    .corner-blast-btn {
+      position: fixed; right: 22px; bottom: 22px; z-index: 45;
+      width: 52px; height: 52px; padding: 0; border-radius: 50%;
+      border: 1.8px solid rgba(56, 226, 255, 0.72);
+      background: radial-gradient(circle at 35% 30%, rgba(18, 48, 98, 0.92), rgba(4, 12, 32, 0.95));
+      color: #ebf6ff; display: grid; place-items: center; cursor: grab;
+      backdrop-filter: blur(16px);
+      box-shadow: 0 0 26px rgba(56, 226, 255, 0.35), inset 0 0 12px rgba(56, 226, 255, 0.18);
+      transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s ease, border-color 0.2s ease;
+      touch-action: none;
+    }
+    .corner-blast-btn:hover { transform: scale(1.08); border-color: #38e2ff; box-shadow: 0 0 34px rgba(56, 226, 255, 0.6); }
+    .hud-corners::before, .hud-corners::after {
+      content: ""; position: fixed; width: 22px; height: 22px; pointer-events: none; z-index: 12; opacity: 0.45;
+    }
+    .hud-corners::before { bottom: 14px; left: 14px; border-bottom: 1.5px solid var(--cyan); border-left: 1.5px solid var(--cyan); }
+    .hud-corners::after { bottom: 14px; right: 14px; border-bottom: 1.5px solid var(--cyan); border-right: 1.5px solid var(--cyan); }
+    .scanlines-subtle {
+      position: fixed; inset: 0; pointer-events: none; z-index: 3; opacity: 0.07;
+      background: repeating-linear-gradient(to bottom, transparent 0px, transparent 2px, rgba(0, 0, 0, 0.35) 2px, rgba(0, 0, 0, 0.35) 4px);
+    }
+    .tactical-strip {
+      display: flex; align-items: center; justify-content: center; gap: 6px; flex-wrap: wrap;
+      margin-bottom: 2px;
+    }
+    .tac-chip {
+      padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 600;
+      border: 1px solid rgba(56, 226, 255, 0.28); background: rgba(6, 17, 42, 0.72);
+      color: #cfe9ff; cursor: pointer; backdrop-filter: blur(12px); transition: 0.16s ease;
+    }
+    .tac-chip:hover { border-color: var(--cyan); color: var(--cyan); transform: translateY(-1px); }
+    .corner-blast-btn.dragging {
+      cursor: grabbing; transform: scale(1.12);
+      border-color: #a78bfa; box-shadow: 0 0 36px rgba(56, 226, 255, 0.75), 0 0 18px rgba(167, 139, 250, 0.7);
+    }
+    .corner-blast-btn.blast-landed { transform: scale(0.95); box-shadow: 0 0 42px rgba(56, 226, 255, 0.9); }
+    .eye-btn {
+      border: 1px solid rgba(56, 226, 255, 0.4); background: rgba(12, 30, 72, 0.78);
+      color: var(--cyan); border-radius: 8px; padding: 2px 8px; cursor: pointer;
+      font-size: 12px; display: inline-flex; align-items: center; gap: 4px; vertical-align: middle;
+    }
+    .eye-btn:hover { border-color: var(--cyan); background: rgba(56, 226, 255, 0.18); }
+
+    .cmd-bar {
+      width: 100%; display: flex; align-items: center; gap: 12px; padding: 8px 12px 8px 9px; border-radius: 999px;
+      background: rgba(5, 16, 42, 0.84); border: 1.5px solid rgba(56, 226, 255, 0.42);
+      backdrop-filter: blur(18px);
+      box-shadow: 0 0 28px rgba(56, 226, 255, 0.18), 0 12px 34px rgba(0, 0, 0, 0.52);
+    }
+    .mic-btn {
+      width: 44px; height: 44px; flex-shrink: 0; border-radius: 50%; border: 1.5px solid var(--cyan);
+      background: radial-gradient(circle, rgba(56, 226, 255, 0.26), rgba(8, 22, 54, 0.92));
+      color: var(--text); cursor: pointer; font-size: 18px; display: grid; place-items: center;
+      box-shadow: 0 0 18px rgba(56, 226, 255, 0.42); transition: 0.2s ease;
+    }
+    .mic-btn.listening {
+      border-color: var(--green); color: var(--green);
+      box-shadow: 0 0 26px rgba(74, 222, 128, 0.72);
+      transform: scale(1.06);
+    }
+    .wave-bars {
+      display: flex; align-items: center; gap: 3px; height: 26px; padding: 0 4px; flex-shrink: 0;
+    }
+    .wave-bars span {
+      width: 3px; height: 6px; border-radius: 99px;
+      background: linear-gradient(180deg, var(--cyan), var(--violet));
+      transition: height 0.08s ease;
+    }
+    .status-readout {
+      flex: 1.15; min-width: 140px; font-size: 13px; color: #e2f4ff; font-weight: 500;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      border-left: 1px solid rgba(56, 226, 255, 0.22); padding-left: 12px;
+    }
+    .input-pill {
+      flex: 1; display: flex; align-items: center; gap: 6px;
+      background: rgba(8, 24, 58, 0.85); border: 1px solid rgba(56, 226, 255, 0.35);
+      border-radius: 999px; padding: 5px 8px 5px 14px;
+    }
+    .input-pill input {
+      width: 100%; background: transparent; border: none; color: var(--text); outline: none; font-size: 13px;
+    }
+    .send-icon-btn {
+      width: 30px; height: 30px; border-radius: 50%; border: none;
+      background: rgba(56, 226, 255, 0.22); color: var(--cyan); cursor: pointer; font-size: 13px;
+      display: grid; place-items: center; transition: 0.16s ease;
+    }
+    .send-icon-btn:hover { background: var(--cyan); color: #020818; }
+
+    .mini-btn {
+      border: 1px solid var(--border); background: var(--glass); color: var(--text);
+      padding: 7px 14px; border-radius: 999px; cursor: pointer; font-size: 12px; font-weight: 600;
+      backdrop-filter: blur(12px); transition: 0.16s ease; display: inline-flex; align-items: center; gap: 6px;
+    }
+    .mini-btn:hover { border-color: var(--cyan); color: var(--cyan); }
+    .mini-btn.active { border-color: var(--cyan); color: var(--cyan); background: rgba(56, 226, 255, 0.14); }
+    .mini-btn.cyan-solid { background: linear-gradient(90deg, #22d3ee, #38e2ff); color: #031024; border-color: transparent; font-weight: 700; }
+    .mini-btn.halt { border-color: rgba(244, 63, 94, 0.65); color: #fda4af; background: rgba(244, 63, 94, 0.12); }
+    .mini-btn.resume { border-color: rgba(74, 222, 128, 0.65); color: #86efac; background: rgba(74, 222, 128, 0.12); }
+
+    /* Dedicated Settings Screen with 5-Card Overview Hub + Subviews */
+    .settings-view {
+      position: fixed; inset: 0; z-index: 50;
+      background: radial-gradient(circle at 50% 25%, #0c275e 0%, #040e27 55%, #020714 100%);
+      backdrop-filter: blur(22px);
+      display: none; flex-direction: column;
+    }
+    .settings-view.open { display: flex; }
+    .settings-header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 16px 26px; border-bottom: 1px solid rgba(56, 226, 255, 0.18);
+    }
+    .back-btn {
+      display: inline-flex; align-items: center; gap: 8px;
+      border: 1px solid var(--border); background: rgba(10, 26, 62, 0.78); color: var(--text);
+      padding: 8px 16px; border-radius: 999px; cursor: pointer; font-size: 13px; font-weight: 600;
+    }
+    .back-btn:hover { border-color: var(--cyan); color: var(--cyan); }
+    .settings-content {
+      flex: 1; overflow-y: auto; max-width: 920px; width: 100%; margin: 0 auto; padding: 24px 26px 42px;
+      display: flex; flex-direction: column; gap: 18px;
+    }
+
+    /* 5-Card Dashboard matching PREET Futuristic Settings Dashboard.png */
+    .hub-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 16px; margin-top: 8px;
+    }
+    .hub-card {
+      padding: 22px; border-radius: 18px; cursor: pointer;
+      background: linear-gradient(145deg, rgba(12, 30, 72, 0.80), rgba(6, 17, 42, 0.88));
+      border: 1px solid rgba(56, 226, 255, 0.34);
+      box-shadow: 0 0 24px rgba(56, 226, 255, 0.09);
+      transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+      display: flex; flex-direction: column; gap: 12px;
+    }
+    .hub-card:hover {
+      transform: translateY(-3px); border-color: var(--cyan);
+      box-shadow: 0 0 32px rgba(56, 226, 255, 0.24);
+    }
+    .hub-icon {
+      width: 44px; height: 44px; border-radius: 12px;
+      border: 1px solid rgba(56, 226, 255, 0.45); background: rgba(56, 226, 255, 0.10);
+      display: grid; place-items: center; font-size: 20px;
+    }
+    .hub-title { font-size: 16px; font-weight: 700; display: flex; justify-content: space-between; align-items: center; }
+    .hub-desc { font-size: 12.5px; color: var(--muted); line-height: 1.45; }
+
+    .card {
+      padding: 16px 18px; border-radius: 16px; background: rgba(10, 24, 56, 0.78);
+      border: 1px solid rgba(56, 226, 255, 0.28); font-size: 13px;
+    }
+    .perm-row {
+      padding: 12px 14px; border-radius: 14px; background: rgba(8, 18, 42, 0.82);
+      border: 1px solid var(--border); margin-bottom: 10px;
+    }
+    .switch-row { display: flex; justify-content: space-between; align-items: center; margin: 10px 0; font-size: 13px; }
+    .field {
+      width: 100%; padding: 10px 12px; margin: 5px 0 10px; border-radius: 10px;
+      border: 1px solid rgba(56, 226, 255, 0.28); background: #03091a; color: var(--text); font-size: 13px;
+    }
+
+    /* Strictly Outside PREET Character Radius (Far-Left Numbered Search & Alerts Panel) */
+    .overlay-panel {
+      position: fixed; top: 72px; left: 20px; width: 310px; max-width: 84vw; max-height: 70vh;
+      overflow-y: auto; z-index: 28; border-radius: 18px; padding: 14px;
+      background: rgba(6, 17, 42, 0.94); border: 1px solid rgba(56, 226, 255, 0.48);
+      backdrop-filter: blur(18px); box-shadow: 0 0 30px rgba(56, 226, 255, 0.16);
+      display: none; flex-direction: column; gap: 9px;
+    }
+    .overlay-panel.open, .overlay-panel.visible { display: flex; }
+    .overlay-item {
+      padding: 10px 11px; border-radius: 12px; background: rgba(12, 29, 66, 0.78);
+      border: 1px solid var(--border); font-size: 12.5px; transition: border-color 0.15s, transform 0.14s;
+    }
+    .overlay-item.clickable { cursor: pointer; }
+    .overlay-item.clickable:hover { border-color: var(--cyan); transform: translateX(2px); }
+    .num-badge {
+      display: inline-block; min-width: 24px; text-align: center; padding: 2px 7px; margin-right: 7px;
+      border-radius: 7px; background: linear-gradient(135deg, #ff1744, #dc2626); color: #ffffff; border: 1px solid #fecaca; box-shadow: 0 0 12px rgba(255,23,68,0.6); font-weight: 800; font-size: 12px;
+    }
+
+    /* Meet PREET Onboarding Modal matching mockup */
+    .modal-backdrop {
+      position: fixed; inset: 0; z-index: 60; background: rgba(2, 7, 20, 0.90);
+      backdrop-filter: blur(20px); display: none; align-items: center; justify-content: center; padding: 20px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-box {
+      width: 100%; max-width: 720px; max-height: 92vh; overflow-y: auto; padding: 24px; border-radius: 22px;
+      background: linear-gradient(145deg, rgba(10, 27, 68, 0.96), rgba(4, 12, 32, 0.98));
+      border: 1.5px solid rgba(56, 226, 255, 0.55); box-shadow: 0 0 42px rgba(56, 226, 255, 0.22);
+    }
+    .ob-grid { display: grid; grid-template-columns: 1.25fr 0.75fr; gap: 18px; align-items: center; }
+    @media (max-width: 640px) { .ob-grid { grid-template-columns: 1fr; } }
+    .portrait-ring {
+      width: 112px; height: 112px; border-radius: 50%; object-fit: cover;
+      border: 2px solid var(--cyan); box-shadow: 0 0 22px rgba(56, 226, 255, 0.45);
+    }
+  </style>
+</head>
+<body>
+  <canvas id="stageCanvas" class="layer"></canvas>
+  <canvas id="webglCanvas" class="layer"></canvas>
+
+  <div class="brand-hero">
+    <div class="brand-wordmark">PREET</div>
+    <div class="brand-tagline">Offline AI Assistant</div>
+  </div>
+
+  <div class="scanlines-subtle"></div>
+  <div class="hud-corners"></div>
+  <button id="ownerPill" class="owner-pill" onclick="openSettings('userinfo')" title="User &amp; System Info">
+    <span class="owner-dot" id="ownerDot"></span>
+    <span id="ownerPillText">Himanshu • Protected</span>
+    <span id="linkStatusChip" class="link-chip offline" onclick="event.stopPropagation(); openSettings('devices')" title="Paired Node Status">SONAM • Offline</span>
+  </button>
+  <button class="corner-notif-btn" onclick="openNotificationsPanel()" title="Notifications">🔔 Notifications <span id="notifBadge" class="notif-badge">0</span></button>
+  <button class="corner-settings-btn" onclick="openSettings('hub')" title="Settings">⚙️ Settings</button>
+  <button id="cornerDockBtn" class="corner-blast-btn" title="Cyber Eye: Tap to Show/Hide Desktop Items • Drag anywhere"></button>
+
+  <aside id="overlayPanel" class="overlay-panel">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <strong id="overlayTitle" style="font-size:11.5px;letter-spacing:1.1px;color:var(--cyan)">RESULTS</strong>
+      <button class="mini-btn" style="padding:3px 9px" onclick="closeOverlay()">×</button>
+    </div>
+    <div id="overlayBody"></div>
+  </aside>
+
+  <div class="voice-dock">
+    <div class="tactical-strip">
+      <button class="tac-chip" onclick="sendQuickCommand('study mode')">📚 Study</button>
+      <button class="tac-chip" onclick="sendQuickCommand('scan lan')">🔍 LAN Scan</button>
+      <button class="tac-chip" onclick="sendQuickCommand('organize downloads')">🧹 Organize</button>
+      <button class="tac-chip" onclick="sendQuickCommand('timer 1 minute')">⏱ Timer 1m</button>
+    </div>
+    <div class="cmd-bar">
+      <button id="micBtn" class="mic-btn" onclick="toggleMic()" title="Click or press Space to speak">🎙️</button>
+      <div class="wave-bars" id="waveBars">
+        <span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+      </div>
+      <div id="subtitleBar" class="status-readout">I'm PREET. How can I help?</div>
+      <div class="input-pill">
+        <button id="targetOverridePill" class="target-pill preet" onclick="cycleTargetOverride()" title="Active target device">PREET</button>
+        <input id="cmdInput" placeholder="Type a command..." onkeydown="if(event.key==='Enter'){submitCommand();}" />
+        <button class="send-icon-btn" onclick="submitCommand()" title="Send command">➤</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings Screen: Clean 5-Card Overview Hub + Detailed Subviews with ← Back -->
+  <section id="settingsView" class="settings-view">
+    <header class="settings-header">
+      <button class="back-btn" id="settingsBackBtn" onclick="handleSettingsBack()">← Back</button>
+      <div style="text-align:center">
+        <div style="font-weight:800;font-style:italic;letter-spacing:2.5px;color:#fff;font-size:16px">PREET</div>
+        <div style="font-size:9px;letter-spacing:2.5px;color:var(--muted)" id="settingsSubTitle">SETTINGS HUB</div>
+      </div>
+      <button class="mini-btn" onclick="closeSettings()">✕ Close</button>
+    </header>
+    <div class="settings-content">
+      <div id="settingsFeedback" style="display:none;padding:10px 14px;border-radius:10px;font-size:12.5px;border:1px solid var(--border);background:rgba(56,226,255,0.10)"></div>
+      <div id="settingsBody"></div>
+    </div>
+  </section>
+
+  <!-- First-Launch Setup & Permissions -->
+  <div id="onboardingModal" class="modal-backdrop">
+    <div class="modal-box">
+      <div class="ob-grid">
+        <div>
+          <div style="font-weight:800;font-style:italic;letter-spacing:2.5px;color:var(--cyan);font-size:16px">HJ · PREET</div>
+          <h2 style="margin:6px 0 4px;font-size:24px">Meet <span style="color:var(--cyan)">PREET</span></h2>
+          <div style="font-size:12.5px;color:var(--muted);margin-bottom:12px">Your private, offline multi-device assistant created by Himanshu Sharma.</div>
+          <label style="font-size:12px">Your First Name</label>
+          <input id="obName" class="field" value="Himanshu" />
+          <label style="font-size:12px">How PREET Calls You (Nickname / Sir)</label>
+          <input id="obNick" class="field" value="Sir" />
+          <label style="font-size:12px">This Device Name</label>
+          <input id="obDevice" class="field" value="My MacBook" />
+        </div>
+        <div style="text-align:center">
+          <img src="/preet_portrait.png" class="portrait-ring" style="width:155px;height:155px" alt="PREET" />
+        </div>
+      </div>
+
+      <div id="obPermList" style="margin-top:10px"></div>
+
+      <div style="display:flex;gap:10px;margin-top:10px">
+        <button class="mini-btn" style="flex:1;justify-content:center" onclick="allowAllOnboardingPermissions()">✓ Allow All Permissions</button>
+        <button class="mini-btn cyan-solid" style="flex:2;justify-content:center;padding:10px" onclick="finishFirstLaunchSetup()">Get Started ➤</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/preet_engine.js"></script>
+  <script>
+    const API = (window.location.origin.startsWith("http") && window.location.port === "8765")
+      ? "/api/v1"
+      : "http://127.0.0.1:8765/api/v1";
+    const hasNativeBridge = !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.preetSpeak);
+
+    const PERM_DEFS = [
+      { key: "microphone", title: "Microphone & Speech Recognition", purpose: "Captures your voice commands locally without affecting music playback.", macPane: "microphone" },
+      { key: "accessibility", title: "Accessibility", purpose: "Enables scrolling, brightness, typing, messaging, and browser shortcuts.", macPane: "accessibility" },
+      { key: "system_control", title: "System Control", purpose: "Controls apps, background media, Wi-Fi, Bluetooth, and volume.", macPane: "system_control" },
+    ];
+
+    const appState = {
+      mode: "idle",
+      standby: false,
+      halted: false,
+      manualShutdown: false,
+      lastActivityAt: Date.now(),
+      lastCommandAt: 0,
+      manualMicTap: false,
+      greetedOnce: false,
+      activeTab: "hub",
+      profile: { display_name: "Himanshu", nickname: "Sir" },
+      config: { continuous_mic: true, app_character_visible: true, voice_language: "en-US", character: { visible: true, scale: 1.0 } },
+      permissions: { microphone: "pending", accessibility: "pending", system_control: "pending", first_launch_done: true },
+      osPermissions: { microphone: null, accessibility: null, system_control: true },
+      audioDevices: { inputs: [], outputs: [] },
+      audioRouting: { mic_policy: "system_only", preferred_mic_uid: "", speaker_policy: "system_follow", preferred_speaker_uid: "" },
+      authMode: { guest_mode: false },
+      targetOverride: "auto",
+      toggles: {
+        proximity_auto_lock: false,
+        corner_hud_toast: true,
+        hfp_call_routing: true,
+        clipboard_sync: true,
+        file_browser_sync: true,
+        auto_pause_media: true,
+        low_ram_lite_mode: "auto",
+        show_network_ip: false,
+      },
+      devices: [],
+      lastEventSeq: 0,
+      revealSecrets: false,
+      history: [],
+    };
+
+    const engine = new window.PreetCharacterEngine({
+      stageCanvas: document.getElementById("stageCanvas"),
+      webglCanvas: document.getElementById("webglCanvas"),
+      avatarUrl: "/preet_avatar.png",
+    });
+
+    async function api(path, opts) {
+      const res = await fetch(API + path, { headers: { "Content-Type": "application/json" }, ...opts });
+      return res.json();
+    }
+
+    function updateWaveBars(level, mode) {
+      const bars = document.querySelectorAll("#waveBars span");
+      const amp = mode === "speaking" ? 0.85 : (mode === "listening" ? Math.max(0.18, level) : 0.08);
+      const t = performance.now() * 0.012;
+      bars.forEach((b, i) => {
+        const h = Math.max(4, Math.min(26, 4 + amp * 20 * (0.45 + 0.55 * Math.abs(Math.sin(t + i * 0.9)))));
+        b.style.height = h.toFixed(1) + "px";
+      });
+    }
+    setInterval(() => updateWaveBars(engine.smoothVoice || 0, appState.mode), 90);
+
+    let dockCtrl = null;
+
+    function applyAppConfig(cfg) {
+      appState.config = cfg;
+      const showItems = !!cfg.desktop_items_visible;
+      document.body.classList.toggle("items-shown", showItems);
+      const dbtn = document.getElementById("cornerDockBtn");
+      if (dbtn && window.renderCyberEyeIcon) window.renderCyberEyeIcon(dbtn, showItems);
+      if (dockCtrl && cfg.dock_btn) dockCtrl.applyPos(cfg.dock_btn.x, cfg.dock_btn.y);
+      const mergedForApp = {
+        ...cfg,
+        character: { ...(cfg.character || {}), visible: cfg.app_character_visible !== false },
+      };
+      engine.setConfig(mergedForApp);
+    }
+
+    function setMode(mode, expr) {
+      appState.mode = mode;
+      document.getElementById("micBtn").classList.toggle("listening", mode === "listening");
+      engine.setRuntimeState({ mode, expression: expr || mode });
+      api("/companion/event", { method: "POST", body: JSON.stringify({ mode, expression: expr || mode }) }).catch(() => {});
+    }
+
+    function showCaption(text) {
+      const bar = document.getElementById("subtitleBar");
+      bar.textContent = text || "I'm PREET. How can I help?";
+      api("/companion/event", { method: "POST", body: JSON.stringify({ caption: text ? text.replace(/^PREET:\s*/, "") : "" }) }).catch(() => {});
+    }
+
+    let continuousTimer = null;
+    let speakFallbackTimer = null;
+    let processingBusy = false;
+
+    function scheduleContinuousListen(delayMs = 320) {
+      clearTimeout(continuousTimer);
+      if (!appState.config?.continuous_mic || appState.halted || appState.manualShutdown) return;
+      if (appState.permissions.microphone === "denied") return;
+      if (document.getElementById("onboardingModal").classList.contains("open")) return;
+      continuousTimer = setTimeout(() => {
+        if (!appState.config?.continuous_mic || appState.halted || appState.manualShutdown || processingBusy) return;
+        if (appState.mode === "idle" || appState.mode === "standby") {
+          startListeningNow();
+        }
+      }, delayMs);
+    }
+
+    const readerState = {
+      active: false,
+      paused: false,
+      chunks: [],
+      index: 0,
+      source: ""
+    };
+
+    function advanceReaderQueue() {
+      if (!readerState.active || readerState.paused) return false;
+      readerState.index += 1;
+      if (readerState.index < readerState.chunks.length) {
+        api("/reader/progress", { method: "POST", body: JSON.stringify({ index: readerState.index, active: true }) }).catch(() => {});
+        speakOut(readerState.chunks[readerState.index]);
+        return true;
+      }
+      readerState.active = false;
+      readerState.paused = false;
+      api("/reader/progress", { method: "POST", body: JSON.stringify({ index: 0, active: false }) }).catch(() => {});
+      return false;
+    }
+
+    function openVoiceSettingsPane() {
+      if (hasNativeBridge && window.webkit.messageHandlers.preetRequestPermission) {
+        window.webkit.messageHandlers.preetRequestPermission.postMessage("voices");
+      } else {
+        api("/actions/execute", { method: "POST", body: JSON.stringify({ capability: "permission.open_settings", parameters: { pane: "voices" } }) }).catch(() => {});
+      }
+    }
+
+    function browserSpeakFallback(text, onDone) {
+      let finished = false;
+      const doneOnce = () => {
+        if (window.__preetSpkDoneLock) return;
+        window.__preetSpkDoneLock = true;
+        onDone();
+      };
+      window.__preetSpkDoneLock = false;
+      if ("speechSynthesis" in window) {
+        try {
+          const voices = window.speechSynthesis.getVoices() || [];
+          if (voices.length > 0 || /Mac/i.test(navigator.platform || "")) {
+            window.speechSynthesis.cancel();
+            const u = new SpeechSynthesisUtterance(text);
+            u.lang = appState.config?.voice_language || "en-IN";
+            u.rate = 0.98;
+            u.pitch = 1.08;
+            const female = voices.find(v => /samantha|isha|ava|zira|aria|female|google us english|google uk english female/i.test(v.name));
+            if (female) u.voice = female;
+            u.onend = doneOnce;
+            u.onerror = () => {
+              fetch(API + "/speech/speak", { method: "POST", body: JSON.stringify({ text }) }).catch(() => {});
+              setTimeout(doneOnce, Math.max(1600, text.length * 55));
+            };
+            window.speechSynthesis.speak(u);
+            setTimeout(doneOnce, Math.max(2000, text.length * 72 + 1200));
+            return;
+          }
+        } catch (e) {}
+      }
+      fetch(API + "/speech/speak", { method: "POST", body: JSON.stringify({ text }) }).catch(() => {});
+      setTimeout(doneOnce, Math.max(1800, text.length * 60));
+    }
+
+    function speakOut(text) {
+      if (!text || appState.halted) return;
+      clearTimeout(speakFallbackTimer);
+      showCaption(text);
+      setMode("speaking", "speaking");
+      if (hasNativeBridge) {
+        const lang = appState.config?.voice_language || "en-IN";
+        window.webkit.messageHandlers.preetSpeak.postMessage({ text, lang });
+        const estMs = Math.max(2500, text.length * 75 + 2200);
+        speakFallbackTimer = setTimeout(() => {
+          if (appState.mode === "speaking") {
+            setMode("idle", "idle");
+            if (!advanceReaderQueue()) scheduleContinuousListen(260);
+          }
+        }, estMs);
+        return;
+      }
+      browserSpeakFallback(text, () => {
+        if (appState.mode !== "listening") {
+          setMode("idle", "idle");
+          if (!advanceReaderQueue()) scheduleContinuousListen(350);
+        }
+      });
+    }
+
+    let webRec = null;
+    function startListeningNow(manualTap = false) {
+      if (appState.halted || appState.manualShutdown || appState.permissions.microphone === "denied" || processingBusy) return;
+      clearTimeout(continuousTimer);
+      if (manualTap) appState.manualMicTap = true;
+      const wakeNeed = !appState.manualMicTap && (Date.now() - appState.lastCommandAt) > 60000;
+      if (hasNativeBridge) {
+        showCaption((appState.standby || wakeNeed) ? "Say 'PREET' to give a command..." : "Listening...");
+        window.webkit.messageHandlers.preetListenStart.postMessage({ lang: appState.config?.voice_language || "en-US" });
+        return;
+      }
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) {
+        if (manualTap) showCaption("Type a command below or open PREET in Chrome/Edge/Desktop App for voice.");
+        return;
+      }
+      try {
+        if (webRec) { try { webRec.abort(); } catch (e) {} }
+        webRec = new SR();
+        webRec.lang = appState.config?.voice_language || "en-US";
+        webRec.interimResults = true;
+        webRec.continuous = false;
+        let finalTxt = "";
+        let heard = false;
+        webRec.onstart = () => {
+          setMode("listening", "listening");
+          showCaption((appState.standby || wakeNeed) ? "Say 'PREET' to give a command..." : "Listening...");
+        };
+        webRec.onresult = (ev) => {
+          heard = true;
+          let txt = "";
+          for (let i = ev.resultIndex; i < ev.results.length; i++) {
+            txt += ev.results[i][0].transcript;
+            if (ev.results[i].isFinal) finalTxt = txt;
+          }
+          if (txt.trim()) showCaption("You: " + txt.trim());
+        };
+        webRec.onerror = (ev) => {
+          setMode(appState.standby ? "standby" : "idle", "idle");
+          if (ev.error === "not-allowed" && manualTap) {
+            showCaption("Allow Microphone access in your browser bar for voice commands.");
+          } else if ((ev.error === "network" || ev.error === "service-not-allowed") && manualTap) {
+            showCaption("Browser offline speech blocked — type your command below (Windows/Linux Edge/Chrome).");
+          } else {
+            scheduleContinuousListen(1100);
+          }
+        };
+        webRec.onend = () => {
+          const cmd = (finalTxt || "").trim();
+          setMode(appState.standby ? "standby" : "idle", "idle");
+          if (cmd) {
+            handleSpokenOrTyped(cmd, "voice");
+          } else if (heard) {
+            scheduleContinuousListen(450);
+          } else if (appState.config?.continuous_mic && !appState.manualMicTap) {
+            scheduleContinuousListen(1100);
+          }
+        };
+        webRec.start();
+      } catch (e) {
+        setMode("idle", "idle");
+      }
+    }
+
+    function toggleMic() {
+      if (appState.manualShutdown || appState.halted) {
+        showCaption("PREET is Shut Down. Open ⚙️ Settings → Power & Devices → ▶ Start PREET.");
+        openSettings("system");
+        return;
+      }
+      if (appState.permissions.microphone === "denied") {
+        showCaption("Microphone permission needed in Settings → Permissions.");
+        openSettings("permissions");
+        return;
+      }
+      if (appState.mode === "listening") {
+        clearTimeout(continuousTimer);
+        appState.manualMicTap = false;
+        if (hasNativeBridge) {
+          window.webkit.messageHandlers.preetListenStop.postMessage({});
+        } else if (webRec) {
+          try { webRec.stop(); } catch (e) {}
+        }
+        setMode("idle", "idle");
+        return;
+      }
+      startListeningNow(true);
+    }
+
+    let hudIdleTimer = null;
+    function refreshFullscreenState(forced) {
+      const isFs = typeof forced === "boolean"
+        ? forced
+        : (!!document.fullscreenElement || window.innerHeight >= (window.screen.height - 45));
+      document.body.classList.toggle("fullscreen-pure", isFs);
+    }
+    function pokeHudActivity() {
+      document.body.classList.remove("hud-idle");
+      clearTimeout(hudIdleTimer);
+      if (document.body.classList.contains("fullscreen-pure")) {
+        hudIdleTimer = setTimeout(() => {
+          if (!document.getElementById("settingsView").classList.contains("open")) {
+            document.body.classList.add("hud-idle");
+          }
+        }, 2500);
+      }
+    }
+    window.addEventListener("mousemove", pokeHudActivity, { passive: true });
+    window.addEventListener("resize", () => { refreshFullscreenState(); pokeHudActivity(); });
+    document.addEventListener("fullscreenchange", () => { refreshFullscreenState(); pokeHudActivity(); });
+
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") { closeOverlay(); closeSettings(); }
+      else if (e.code === "Space" && document.activeElement?.tagName !== "INPUT" && document.activeElement?.tagName !== "SELECT") {
+        e.preventDefault(); toggleMic();
+      }
+    });
+
+    window.__preetNativeEvent = async (event, payload) => {
+      if (event === "fullscreenChanged") {
+        refreshFullscreenState(!!payload?.active);
+        pokeHudActivity();
+      } else if (event === "audioDevicesUpdated" && payload) {
+        appState.audioDevices = payload;
+        if (document.getElementById("settingsView").classList.contains("open") && appState.activeTab === "voice") renderSettingsTab();
+      } else if (event === "osPermissionsDetected" && payload) {
+        appState.osPermissions = payload;
+        for (const k of ["microphone", "accessibility", "system_control"]) {
+          if (typeof payload[k] === "boolean") appState.permissions[k] = payload[k] ? "allowed" : "denied";
+        }
+        renderPermRows("obPermList");
+        if (document.getElementById("settingsView").classList.contains("open") && appState.activeTab === "permissions") renderSettingsTab();
+      } else if (event === "micAuthUpdated" && payload?.granted) {
+        if (appState.permissions.microphone !== "allowed") {
+          appState.permissions = await api("/permissions", { method: "PUT", body: JSON.stringify({ microphone: "allowed" }) });
+          renderPermRows("obPermList");
+        }
+      } else if (event === "listening") {
+        setMode(payload.active ? "listening" : (appState.standby ? "standby" : "idle"), payload.active ? "listening" : "idle");
+      } else if (event === "audioLevel") {
+        engine.setRuntimeState({ audioLevel: Number(payload.level || 0) });
+      } else if (event === "transcript") {
+        showCaption("You: " + (payload.text || ""));
+      } else if (event === "transcriptFinal") {
+        const text = (payload.text || "").trim();
+        if (text) await handleSpokenOrTyped(text, "voice");
+        else scheduleContinuousListen(400);
+      } else if (event === "voiceTimeout") {
+        if (appState.mode !== "speaking" && !processingBusy) {
+          setMode(appState.standby ? "standby" : "idle", "idle");
+          scheduleContinuousListen(380);
+        }
+      } else if (event === "speaking") {
+        clearTimeout(speakFallbackTimer);
+        setMode(payload.active ? "speaking" : (appState.standby ? "standby" : "idle"), payload.active ? "speaking" : "idle");
+        if (!payload.active) {
+          if (!advanceReaderQueue()) scheduleContinuousListen(700);
+        }
+      } else if (event === "sessionLocked") {
+        engine.setRuntimeState({ sessionLocked: true });
+      } else if (event === "sessionUnlocked") {
+        engine.skipIntro();
+        engine.setRuntimeState({ sessionLocked: false });
+      } else if (event === "desktopItemsChanged" && payload) {
+        applyAppConfig({ ...appState.config, desktop_items_visible: !!payload.visible });
+      } else if (event === "voiceError") {
+        showCaption(payload.message || "Reconnecting microphone...");
+        setMode(appState.standby ? "standby" : "idle", "concerned");
+        scheduleContinuousListen(1200);
+      }
+    };
+
+    async function handleSpokenOrTyped(rawText, inputSource = "text") {
+      if (processingBusy) return;
+      if (appState.manualShutdown || appState.halted) {
+        showCaption("PREET is Shut Down. Open ⚙️ Settings → Power & Devices → ▶ Start PREET.");
+        return;
+      }
+      const low = rawText.toLowerCase().trim();
+      const wakeRegex = /\b(preet|hey\s+preet|ok\s+preet|hi\s+preet|hello\s+preet|preeth|prieth|prit|prite|pree|pret|brett|bret|brit|pete|priest|preeti|priti)\b/;
+      if (inputSource === "voice") {
+        const withinFollowup = (Date.now() - appState.lastCommandAt) <= 60000;
+        if (!appState.manualMicTap && !withinFollowup && !wakeRegex.test(low)) {
+          showCaption("Say 'PREET' to give a command...");
+          scheduleContinuousListen(450);
+          return;
+        }
+        appState.manualMicTap = false;
+      }
+      if (appState.standby) {
+        if (!wakeRegex.test(low) && inputSource === "voice") {
+          showCaption("Idle: Say 'PREET' to wake me.");
+          scheduleContinuousListen(450);
+          return;
+        }
+        appState.standby = false;
+      }
+      appState.lastActivityAt = Date.now();
+      appState.lastCommandAt = Date.now();
+      processingBusy = true;
+      setMode("thinking", "thinking");
+
+      try {
+        const bodyPayload = { input: rawText, input_source: inputSource };
+        if (appState.targetOverride && appState.targetOverride !== "auto") {
+          bodyPayload.override_target = appState.targetOverride;
+        }
+        const res = await api("/tasks", { method: "POST", body: JSON.stringify(bodyPayload) });
+        const reply = res.speak_text || res.result_data?.spoken_reply || res.result_message || res.message || "Done, Sir.";
+        const anim = res.animation || {};
+        engine.setRuntimeState({ expression: anim.expression || (res.status === "target_offline" ? "concerned" : "happy"), gesture: anim.gesture || "none" });
+
+        appState.history.unshift({ input: rawText, reply });
+        if (appState.history.length > 25) appState.history.pop();
+
+        if (res.result_data?.companion_action === "show_desktop_items") {
+          updateCompConfig({ desktop_items_visible: true });
+          window.webkit?.messageHandlers?.preetSetDesktopAppsVisible?.postMessage(true);
+        } else if (res.result_data?.companion_action === "hide_desktop_items") {
+          updateCompConfig({ desktop_items_visible: false });
+          window.webkit?.messageHandlers?.preetSetDesktopAppsVisible?.postMessage(false);
+        }
+        if (res.result_data?.assistant_shutdown) {
+          appState.manualShutdown = true;
+          clearTimeout(continuousTimer);
+          processingBusy = false;
+          setMode("standby", "idle");
+          updateOwnerPill();
+          speakOut(reply);
+          if (hasNativeBridge && window.webkit.messageHandlers.preetShutDownNow) {
+            window.webkit.messageHandlers.preetShutDownNow.postMessage(true);
+          }
+          return;
+        } else if (res.result_data?.force_halted) {
+          appState.halted = true;
+          setMode("halted", "concerned");
+          updateOwnerPill();
+        } else if (res.error_code && res.error_code.startsWith("APP_PERMISSION_")) {
+          const permKey = res.error_code.replace("APP_PERMISSION_", "").replace("_REQUIRED", "").toLowerCase();
+          document.getElementById("overlayTitle").textContent = "PERMISSION REQUIRED";
+          document.getElementById("overlayBody").innerHTML = `
+            <div class="overlay-item">
+              <div>${reply}</div>
+              <button class="mini-btn cyan-solid" style="margin-top:8px" onclick="allowPermAndRetry('${permKey}', '${rawText.replace(/'/g, "\\'")}')">✓ Allow &amp; Run</button>
+            </div>`;
+          document.getElementById("overlayPanel").classList.add("open");
+        } else if (res.state === "WAITING_FOR_APPROVAL") {
+          setMode("idle", "thinking");
+          openApprovalOverlay(res);
+        } else if (res.result_data?.reader_action) {
+          const rAct = res.result_data.reader_action;
+          if (rAct === "start") {
+            readerState.chunks = res.result_data.reader_chunks || [];
+            readerState.index = Math.max(0, Number(res.result_data.reader_index || 0));
+            readerState.source = res.result_data.reader_source || "Screen";
+            readerState.active = readerState.chunks.length > 0;
+            readerState.paused = false;
+            processingBusy = false;
+            if (readerState.active) {
+              speakOut(readerState.chunks[readerState.index]);
+              return;
+            }
+          } else if (rAct === "stop") {
+            readerState.paused = true;
+            readerState.active = readerState.chunks.length > 0;
+          } else if (rAct === "continue") {
+            readerState.chunks = res.result_data.reader_chunks || readerState.chunks;
+            readerState.index = Math.max(0, Number(res.result_data.reader_index ?? readerState.index));
+            readerState.active = readerState.chunks.length > 0;
+            readerState.paused = false;
+            processingBusy = false;
+            if (readerState.active && readerState.index < readerState.chunks.length) {
+              speakOut(readerState.chunks[readerState.index]);
+              return;
+            }
+          } else if (rAct === "restart") {
+            readerState.chunks = res.result_data.reader_chunks || readerState.chunks;
+            readerState.index = 0;
+            readerState.active = readerState.chunks.length > 0;
+            readerState.paused = false;
+            processingBusy = false;
+            if (readerState.active) {
+              speakOut(readerState.chunks[0]);
+              return;
+            }
+          }
+        } else if (res.result_data?.numbered_results && !res.result_data?.in_app_badges_active) {
+          openNumberedOverlay("RESULTS — SAY NUMBER", res.result_data.numbered_results, "url", "search");
+        } else if (res.result_data?.in_app_badges_active) {
+          closeOverlay();
+        } else if (res.result_data?.numbered_contacts) {
+          openNumberedOverlay("CONTACTS — CLICK OR SAY NUMBER", res.result_data.numbered_contacts, "phone", "call");
+        } else if (res.result_data?.findings && res.result_data.findings.length > 0) {
+          openFindingsOverlay(res.result_data.findings);
+        }
+
+        processingBusy = false;
+        speakOut(reply);
+      } catch (err) {
+        processingBusy = false;
+        setMode("idle", "concerned");
+        showCaption("Sir, I couldn't complete that right now.");
+        scheduleContinuousListen(600);
+      }
+    }
+
+    async function submitCommand() {
+      const inp = document.getElementById("cmdInput");
+      const text = inp.value.trim();
+      if (!text) return;
+      inp.value = "";
+      await handleSpokenOrTyped(text, "text");
+    }
+
+    // --- Settings Hub + Subviews ---
+    function openSettings(tabName) {
+      appState.activeTab = tabName || ((appState.manualShutdown || appState.halted) ? "system" : "hub");
+      document.getElementById("settingsView").classList.add("open");
+      if (hasNativeBridge) window.webkit.messageHandlers.preetGetAudioDevices?.postMessage(true);
+      renderSettingsTab();
+    }
+    function handleSettingsBack() {
+      if (appState.activeTab !== "hub") {
+        appState.activeTab = "hub";
+        showSettingsFeedback("");
+        renderSettingsTab();
+      } else {
+        closeSettings();
+      }
+    }
+    function closeSettings() {
+      document.getElementById("settingsView").classList.remove("open");
+      showSettingsFeedback("");
+      pokeHudActivity();
+    }
+    function openSubTab(tab) {
+      appState.activeTab = tab;
+      showSettingsFeedback("");
+      renderSettingsTab();
+    }
+
+    function normalizeOwnerName(n) {
+      const s = String(n || "").trim();
+      if (!s || ["owner", "user", "guest", "default"].includes(s.toLowerCase())) return "Himanshu";
+      return s;
+    }
+
+    function updateOwnerPill() {
+      const el = document.getElementById("ownerPillText");
+      const dot = document.getElementById("ownerDot");
+      const first = normalizeOwnerName(appState.profile?.display_name);
+      const nick = String(appState.profile?.nickname || "").trim();
+      const name = (nick && nick !== "Sir") ? nick : first;
+      const st = (appState.manualShutdown || appState.halted) ? "Shut Down" : "Protected";
+      if (el) el.textContent = `${name} • ${st}`;
+      if (dot) {
+        dot.style.background = (appState.manualShutdown || appState.halted) ? "var(--amber)" : "var(--green)";
+        dot.style.boxShadow = `0 0 8px ${(appState.manualShutdown || appState.halted) ? "var(--amber)" : "var(--green)"}`;
+      }
+    }
+
+    function verifyDevicePermissionsNow() {
+      if (hasNativeBridge && window.webkit.messageHandlers.preetVerifyPermissions) {
+        window.webkit.messageHandlers.preetVerifyPermissions.postMessage(true);
+        showSettingsFeedback("Verified live OS permissions with this device.", false);
+      }
+    }
+
+    function renderPermRows(containerId) {
+      const el = document.getElementById(containerId);
+      if (!el) return;
+      el.innerHTML = PERM_DEFS.map(p => {
+        const st = appState.permissions[p.key] || "pending";
+        const osVal = appState.osPermissions ? appState.osPermissions[p.key] : null;
+        const osLabel = osVal === true
+          ? `<span style="color:var(--green)">✓ OS VERIFIED</span>`
+          : (osVal === false ? `<span style="color:var(--amber)">⚠ NEEDS OS ALLOW</span>` : st.toUpperCase());
+        return `
+          <div class="perm-row">
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <strong>${p.title}</strong>
+              <span style="font-size:11px;font-weight:700">${osLabel}</span>
+            </div>
+            <div style="font-size:11.5px;color:var(--muted);margin:4px 0 8px">${p.purpose}</div>
+            <div style="display:flex;gap:8px">
+              <button class="mini-btn ${st==='allowed'?'active':''}" style="flex:1;justify-content:center;padding:6px 10px" onclick="setPermission('${p.key}','allowed','${p.macPane}')">✓ Allow &amp; Verify</button>
+              <button class="mini-btn" style="flex:1;justify-content:center;padding:6px 10px" onclick="setPermission('${p.key}','denied')">Not Now</button>
+            </div>
+          </div>`;
+      }).join("");
+    }
+
+    async function setPermission(key, value, macPane) {
+      appState.permissions = await api("/permissions", { method: "PUT", body: JSON.stringify({ [key]: value }) });
+      renderPermRows("obPermList");
+      if (document.getElementById("settingsView").classList.contains("open")) renderSettingsTab();
+      if (value === "allowed" && hasNativeBridge && macPane && macPane !== "system_control") {
+        window.webkit.messageHandlers.preetRequestPermission?.postMessage(macPane);
+        setTimeout(verifyDevicePermissionsNow, 650);
+      }
+    }
+
+    async function allowAllOnboardingPermissions() {
+      appState.permissions = await api("/permissions", {
+        method: "PUT",
+        body: JSON.stringify({ microphone: "allowed", accessibility: "allowed", system_control: "allowed" }),
+      });
+      renderPermRows("obPermList");
+      if (hasNativeBridge) window.webkit.messageHandlers.preetRequestPermission?.postMessage("microphone");
+    }
+
+    async function allowPermAndRetry(permKey, cmdText) {
+      await setPermission(permKey, "allowed", permKey);
+      closeOverlay();
+      await handleSpokenOrTyped(cmdText, "text");
+    }
+
+    async function saveOwnerProfile() {
+      const name = (document.getElementById("setFirstName")?.value || "").trim().split(/\s+/)[0];
+      const nick = (document.getElementById("setNickname")?.value || "").trim() || "Sir";
+      if (!name) return;
+      appState.profile = await api("/profile", { method: "PUT", body: JSON.stringify({ display_name: name, nickname: nick }) });
+      updateOwnerPill();
+      showSettingsFeedback(`Saved profile: ${name} (Calls you: ${nick})`, false);
+      speakOut(`Got it, ${nick}! I'll remember that.`);
+      renderSettingsTab();
+    }
+
+    async function selectAudioDevice(kind, uid) {
+      const patch = kind === "mic"
+        ? { mic_policy: uid === "__system__" ? "system_only" : "preferred", preferred_mic_uid: uid === "__system__" ? "" : uid }
+        : { speaker_policy: uid === "__system__" ? "system_follow" : "preferred", preferred_speaker_uid: uid === "__system__" ? "" : uid };
+      appState.audioRouting = await api("/audio-routing", { method: "PUT", body: JSON.stringify(patch) });
+      if (hasNativeBridge) {
+        window.webkit.messageHandlers.preetSetAudioDevice?.postMessage({
+          kind,
+          uid: uid === "__system__" ? "" : uid,
+          policy: kind === "mic" ? patch.mic_policy : patch.speaker_policy,
+        });
+      }
+      showSettingsFeedback(`Updated ${kind === "mic" ? "Microphone" : "Speaker"} preference (auto-restores on reconnect).`, false);
+      renderSettingsTab();
+    }
+
+    async function runSecurityFileScan() {
+      const res = await api("/security/scan");
+      if (res.suspicious_count > 0) {
+        openFindingsOverlay(res.findings);
+        showSettingsFeedback(`Warning: ${res.suspicious_count} suspicious file(s) flagged!`, true);
+        speakOut(`Alert! I found ${res.suspicious_count} suspicious file in your folders.`);
+      } else {
+        showSettingsFeedback("Security Scan Clean: No suspicious executables or disguised files in Downloads/Desktop.", false);
+      }
+    }
+
+    async function toggleGuestMode(forceVal) {
+      const target = typeof forceVal === "boolean" ? forceVal : !appState.authMode.guest_mode;
+      appState.authMode = await api("/auth/mode", { method: "POST", body: JSON.stringify({ guest_mode: target }) });
+      renderSettingsTab();
+      speakOut(target ? "Guest mode enabled." : "Owner mode active.");
+    }
+
+    async function finishFirstLaunchSetup() {
+      const name = (document.getElementById("obName").value.trim().split(/\s+/)[0]) || "Himanshu";
+      const nick = document.getElementById("obNick").value.trim() || "Sir";
+      const device = document.getElementById("obDevice").value.trim() || "My MacBook";
+      await api("/onboarding", {
+        method: "POST",
+        body: JSON.stringify({ display_name: name, language: "hinglish", resource_profile: "balanced", device_name: device }),
+      });
+      await api("/profile", { method: "PUT", body: JSON.stringify({ display_name: name, nickname: nick }) });
+      appState.permissions = await api("/permissions", { method: "PUT", body: JSON.stringify({ first_launch_done: true }) });
+      document.getElementById("onboardingModal").classList.remove("open");
+      appState.greetedOnce = false;
+      await bootStartup();
+    }
+
+    async function updateCompConfig(patch) {
+      const updated = await api("/companion/config", { method: "PUT", body: JSON.stringify(patch) });
+      applyAppConfig(updated);
+      if (document.getElementById("settingsView").classList.contains("open")) renderSettingsTab();
+    }
+
+    async function toggleDesktopCustomize() {
+      const res = await api("/companion/state");
+      const next = !(res.state?.customize_mode);
+      await api("/companion/event", { method: "POST", body: JSON.stringify({ customize_mode: next }) });
+      if (hasNativeBridge && window.webkit.messageHandlers.preetSetCustomizeMode) {
+        window.webkit.messageHandlers.preetSetCustomizeMode.postMessage(next);
+      }
+      closeSettings();
+    }
+
+    async function renderSettingsTab() {
+      const body = document.getElementById("settingsBody");
+      const sub = document.getElementById("settingsSubTitle");
+      let cfg = appState.config || { continuous_mic: true, app_character_visible: true, voice_language: "en-US", character: { visible: true, scale: 1.0 } };
+      try {
+        const [cRes, aRes] = await Promise.all([api("/companion/config"), api("/audio-routing")]);
+        cfg = cRes;
+        appState.audioRouting = aRes;
+      } catch (err) {}
+      appState.config = cfg;
+
+      if (appState.activeTab === "hub") {
+        sub.textContent = "SETTINGS HUB";
+        body.innerHTML = `
+          <div class="hub-grid">
+            <div class="hub-card" onclick="openSubTab('userinfo')">
+              <div class="hub-icon">👤</div>
+              <div class="hub-title"><span>User &amp; Info</span><span>›</span></div>
+              <div class="hub-desc">Manage owner name, nickname, device stats, security shield &amp; creator links.</div>
+            </div>
+            <div class="hub-card" onclick="openSubTab('voice')">
+              <div class="hub-icon">🎙️</div>
+              <div class="hub-title"><span>Voice &amp; History</span><span>›</span></div>
+              <div class="hub-desc">Noise-cancelled mic routing, speaker auto-select, language &amp; command logs.</div>
+            </div>
+            <div class="hub-card" onclick="openSubTab('permissions')">
+              <div class="hub-icon">🛡️</div>
+              <div class="hub-title"><span>Permissions</span><span>›</span></div>
+              <div class="hub-desc">Open exact OS permission paths &amp; verify Microphone &amp; Accessibility.</div>
+            </div>
+            <div class="hub-card" onclick="openSubTab('system')">
+              <div class="hub-icon">💻</div>
+              <div class="hub-title"><span>Power &amp; Modular Toggles</span><span>›</span></div>
+              <div class="hub-desc">Feature toggles (Auto-Lock, Corner HUD, HFP, Clipboard), security scan &amp; power.</div>
+            </div>
+            <div class="hub-card" onclick="openSubTab('devices')">
+              <div class="hub-icon">📱</div>
+              <div class="hub-title"><span>Paired Nodes (SONAM)</span><span>›</span></div>
+              <div class="hub-desc">Battery %, charging state, storage, Pair QR/Code, Ring Device &amp; Revoke.</div>
+            </div>
+          </div>`;
+        return;
+      }
+
+      if (appState.activeTab === "userinfo") {
+        sub.textContent = "USER & SYSTEM INFO";
+        let si = {};
+        try { si = await api(appState.revealSecrets ? "/system-info?reveal=1" : "/system-info"); } catch (err) {}
+        const dev = si.device || {}, osInfo = si.os || {}, mem = si.memory || {}, cpu = si.processor || {}, gpu = si.graphics || {}, stor = si.storage || {}, bat = si.battery || {}, net = si.network || {}, perf = si.performance || {}, pst = si.preet_status || {};
+        const dispName = normalizeOwnerName(appState.profile?.display_name);
+        const dispNick = (appState.profile?.nickname || "Sir").trim() || "Sir";
+        const gpusText = Array.isArray(gpu.gpus) ? gpu.gpus.join(", ") : (gpu.gpus || "Integrated");
+        const eyeLabel = appState.revealSecrets ? "🙈 Hide" : "👁 View";
+        body.innerHTML = `
+          <div class="card">
+            <strong style="color:var(--cyan)">👤 Owner Profile &amp; Nickname</strong>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px">
+              <div>
+                <label style="font-size:11.5px;color:var(--muted)">First Name</label>
+                <input id="setFirstName" class="field" value="${dispName}" />
+              </div>
+              <div>
+                <label style="font-size:11.5px;color:var(--muted)">Preferred Nickname (Wake Greeting)</label>
+                <input id="setNickname" class="field" value="${dispNick}" />
+              </div>
+            </div>
+            <button class="mini-btn cyan-solid" onclick="saveOwnerProfile()">Save Name &amp; Nickname</button>
+            <div style="margin-top:12px">
+              <label style="font-size:11.5px;color:var(--muted)">Custom Greeting Phrase (e.g. "Good morning {sir}, ready!")</label>
+              <div style="display:flex;gap:8px;margin-top:4px">
+                <input id="customGreetingInput" class="field" style="margin:0;flex:1" placeholder="Optional custom morning/hello reply..." />
+                <button class="mini-btn active" onclick="saveCustomGreeting()">Save Greeting</button>
+              </div>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:12px;margin-top:14px">
+              <div><span style="color:var(--muted)">Host:</span> ${escapeHtml((dev.manufacturer || osInfo.system || 'Desktop') + ' ' + (dev.model || osInfo.release || ''))}</div>
+              <div><span style="color:var(--muted)">Access:</span> Active (${dispName} • ${dispNick})</div>
+              <div><span style="color:var(--muted)">CPU Load:</span> ${cpu.usage_percent ?? '--'}%</div>
+              <div><span style="color:var(--muted)">RAM Used:</span> ${mem.used_gb ?? '--'} / ${mem.total_gb ?? '--'} GB</div>
+              <div><span style="color:var(--muted)">Storage Free:</span> ${stor.free_gb ?? '--'} GB</div>
+              <div><span style="color:var(--muted)">Battery:</span> ${bat.percent ?? '--'}% (${bat.status || 'ok'})</div>
+            </div>
+          </div>
+          <div class="card">
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <strong style="color:var(--green)">🛡️ Hidden System Info &amp; Security Shield</strong>
+              <button class="eye-btn" onclick="appState.revealSecrets = !appState.revealSecrets; renderSettingsTab();" title="Reveal / Hide Full System Info &amp; IP">${eyeLabel}</button>
+            </div>
+            <div style="font-size:12px;color:var(--muted);margin-top:8px;line-height:1.7">
+              <div>• <strong>IP Address:</strong> <span style="color:${appState.revealSecrets ? 'var(--cyan)' : 'var(--muted)'}">${appState.revealSecrets ? (net.local_ip || 'Unavailable') : 'Hidden (Protected)'}</span> <button class="eye-btn" style="margin-left:6px" onclick="appState.revealSecrets = !appState.revealSecrets; renderSettingsTab();">${eyeLabel}</button></div>
+              <div>• <strong>Audio Mode:</strong> Clean Non-Ducking Full Stereo Mic + On-Device STT</div>
+              <div>• <strong>Suspicious File Guard:</strong> Automatic background scan on Downloads &amp; Desktop</div>
+            </div>
+            ${appState.revealSecrets ? `
+              <div style="margin-top:12px;padding-top:10px;border-top:1px solid rgba(56,226,255,0.2);display:grid;grid-template-columns:1fr 1fr;gap:7px;font-size:12px">
+                <div><span style="color:var(--muted)">Hostname:</span> ${dev.hostname || '--'}</div>
+                <div><span style="color:var(--muted)">OS:</span> ${osInfo.system || ''} ${osInfo.version || ''}</div>
+                <div><span style="color:var(--muted)">Processor:</span> ${cpu.name || '--'} (${cpu.cores_logical || '--'} cores)</div>
+                <div><span style="color:var(--muted)">Graphics:</span> ${gpusText}</div>
+                <div><span style="color:var(--muted)">Disk Total / Used:</span> ${stor.total_gb ?? '--'} / ${stor.used_gb ?? '--'} GB</div>
+                <div><span style="color:var(--muted)">RAM Free:</span> ${mem.available_gb ?? '--'} GB (${mem.used_percent ?? '--'}% used)</div>
+                <div><span style="color:var(--muted)">Network Speed:</span> ↓ ${net.download_kbps ?? '--'} KB/s · ↑ ${net.upload_kbps ?? '--'} KB/s</div>
+                <div><span style="color:var(--muted)">Uptime / RSS:</span> ${perf.uptime || '--'} · ${perf.core_process_peak_rss_mb || '--'} MB</div>
+                <div><span style="color:var(--muted)">Core Status:</span> ${pst.core || '--'}</div>
+                <div><span style="color:var(--muted)">Local Agent:</span> ${pst.local_agent || '--'}</div>
+              </div>
+            ` : ''}
+          </div>
+          <div class="card">
+            <strong style="color:var(--cyan)">Made by Himanshu Sharma</strong>
+            <div style="font-size:12px;color:var(--muted);margin:4px 0 10px">HJ · PREET v2.0.0 Personal Offline-First AI Ecosystem</div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <a class="mini-btn active" style="text-decoration:none" href="https://github.com/HimanshuJangid555" target="_blank">GitHub Profile ↗</a>
+              <a class="mini-btn" style="text-decoration:none" href="https://github.com/HimanshuJangid555/PREET-2.0" target="_blank">HJ · PREET 2.0 Repository ↗</a>
+            </div>
+          </div>`;
+      } else if (appState.activeTab === "voice") {
+        sub.textContent = "VOICE & AUDIO ROUTING";
+        const ins = appState.audioDevices?.inputs || [];
+        const outs = appState.audioDevices?.outputs || [];
+        const micPol = appState.audioRouting?.mic_policy || "system_only";
+        const micUid = appState.audioRouting?.preferred_mic_uid || "";
+        const spkPol = appState.audioRouting?.speaker_policy || "system_follow";
+        const spkUid = appState.audioRouting?.preferred_speaker_uid || "";
+        const hist = appState.history.slice(0, 10).map(h =>
+          `<div class="card" style="padding:11px 14px"><strong>You:</strong> ${h.input}<div style="color:var(--cyan);margin-top:4px">PREET: ${h.reply}</div></div>`
+        ).join("") || `<div class="card" style="color:var(--muted)">No commands yet.</div>`;
+        body.innerHTML = `
+          <div class="card">
+            <div class="switch-row"><span>Always-On Continuous Mic (Noise Cancellation + Anti-Echo)</span><input type="checkbox" ${cfg.continuous_mic?'checked':''} onchange="updateCompConfig({continuous_mic:this.checked})" /></div>
+            <label style="font-size:12px;color:var(--muted)">Microphone Input (Default: System Built-in Only; Auto-Restores External Mic on Reconnect)</label>
+            <select class="field" onchange="selectAudioDevice('mic', this.value)">
+              <option value="__system__" ${micPol==='system_only'?'selected':''}>Built-in System Microphone Only (Default)</option>
+              ${ins.map(d => `<option value="${d.uid}" ${(micPol==='preferred'&&micUid===d.uid)?'selected':''}>${d.name} ${d.builtIn?'(System)':''} ${d.active?'• Active':''}</option>`).join("")}
+            </select>
+            <label style="font-size:12px;color:var(--muted)">Speaker Output (Default: Follow Connected System Speakers)</label>
+            <select class="field" onchange="selectAudioDevice('speaker', this.value)">
+              <option value="__system__" ${spkPol==='system_follow'?'selected':''}>Follow Connected System Output (Auto)</option>
+              ${outs.map(d => `<option value="${d.uid}" ${(spkPol==='preferred'&&spkUid===d.uid)?'selected':''}>${d.name} ${d.active?'• Active':''}</option>`).join("")}
+            </select>
+            <label style="font-size:12px;color:var(--muted)">Speech Recognition Language</label>
+            <select class="field" onchange="updateCompConfig({voice_language:this.value})">
+              <option value="en-US" ${cfg.voice_language==='en-US'?'selected':''}>English (Fast Offline / US)</option>
+              <option value="en-IN" ${cfg.voice_language==='en-IN'?'selected':''}>English (India / Hinglish)</option>
+              <option value="hi-IN" ${cfg.voice_language==='hi-IN'?'selected':''}>Hindi (India)</option>
+            </select>
+            <div style="display:flex;gap:8px;margin-top:6px;flex-wrap:wrap">
+              <button class="mini-btn cyan-solid" onclick="closeSettings();startListeningNow();">🎙️ Listening Active</button>
+            </div>
+          </div>
+          <div style="font-size:11px;color:var(--muted);letter-spacing:1px">RECENT CONVERSATION</div>
+          ${hist}`;
+      } else if (appState.activeTab === "permissions") {
+        sub.textContent = "OS PERMISSIONS";
+        body.innerHTML = `<div id="tabPermRows"></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="mini-btn cyan-solid" onclick="allowAllOnboardingPermissions()">✓ Allow All Permissions</button>
+            <button class="mini-btn" onclick="verifyDevicePermissionsNow()">🔄 Re-Verify Device Permissions</button>
+          </div>`;
+        renderPermRows("tabPermRows");
+      } else if (appState.activeTab === "system") {
+        sub.textContent = "POWER, TOGGLES & DIAGNOSTICS";
+        let devs = [], diag = { overall_healthy: true, checks: [] }, toggles = appState.toggles || {};
+        try {
+          const [devsRes, diagRes, togRes] = await Promise.all([api("/devices"), api("/diagnostics"), api("/toggles")]);
+          devs = devsRes.devices || [];
+          diag = diagRes || diag;
+          toggles = togRes.toggles || toggles;
+          appState.toggles = toggles;
+        } catch (err) {}
+        const isStopped = appState.manualShutdown || appState.halted;
+        const togRows = [
+          { key: "proximity_auto_lock", label: "Proximity Auto-Lock (Default OFF)" },
+          { key: "corner_hud_toast", label: "Corner \"Connected\" HUD Toast (Default ON)" },
+          { key: "hfp_call_routing", label: "Bluetooth HFP Call Routing (Default ON)" },
+          { key: "auto_pause_media", label: "Auto-Pause Media on Call (Default ON)" },
+          { key: "clipboard_sync", label: "Shared Clipboard Sync (Default ON)" },
+          { key: "file_browser_sync", label: "Wi-Fi Direct / LAN File Browser (Default ON)" },
+        ];
+        body.innerHTML = `
+          <div class="card" style="display:flex;align-items:center;gap:16px">
+            <img src="/preet_portrait.png" class="portrait-ring" style="width:76px;height:76px" alt="PREET" />
+            <div>
+              <strong style="font-size:15px">Control PREET Services</strong>
+              <div style="font-size:12px;color:var(--muted);margin-top:4px">Auto-starts normally on launch. Only stays dormant if you say "PREET shut down", "quit", or "silent" — then tap Start below to resume.</div>
+            </div>
+          </div>
+          <div class="card">
+            <strong style="color:var(--cyan)">🎛️ Modular PREETX Feature Toggles</strong>
+            ${togRows.map(t => `<div class="switch-row"><span>${t.label}</span><input type="checkbox" ${toggles[t.key] ? 'checked' : ''} onchange="updateFeatureToggle('${t.key}', this.checked)" /></div>`).join("")}
+            <div class="switch-row">
+              <span>Low-RAM Lite Mode (&lt;= 4.5 GB)</span>
+              <select class="field" style="width:auto;margin:0;padding:5px 10px" onchange="updateFeatureToggle('low_ram_lite_mode', this.value)">
+                <option value="auto" ${toggles.low_ram_lite_mode==='auto'?'selected':''}>Auto</option>
+                <option value="on" ${toggles.low_ram_lite_mode==='on'?'selected':''}>Always On</option>
+                <option value="off" ${toggles.low_ram_lite_mode==='off'?'selected':''}>Off</option>
+              </select>
+            </div>
+          </div>
+          <div class="card">
+            ${appState.halted ? `<input id="resumePinInput" type="password" class="field" placeholder="Enter Owner PIN (leave blank if none)" style="margin-bottom:8px" />` : ""}
+            <div style="display:flex;gap:10px;flex-wrap:wrap">
+              ${isStopped
+                ? `<button class="mini-btn resume" onclick="startPreet()">▶ Start PREET</button>`
+                : `<button class="mini-btn halt" onclick="shutDownPreet()">⏻ Shut Down PREET</button>`}
+              <button class="mini-btn active" onclick="hasNativeBridge && window.webkit.messageHandlers.preetInstallLoginStartup?.postMessage(true)">🚀 Register Login Auto-Start</button>
+              <button class="mini-btn active" onclick="runSecurityFileScan()">🛡️ Scan Suspicious Files</button>
+              <button class="mini-btn halt" onclick="quitBackgroundCompletely()">✕ Exit App Completely</button>
+            </div>
+          </div>
+          <div class="card">
+            <strong>Diagnostics: <span style="color:${diag.overall_healthy?'var(--green)':'var(--red)'}">${diag.overall_healthy?'HEALTHY':'CHECK'}</span></strong>
+            ${(diag.checks || []).map(c => `<div style="font-size:11.5px;color:var(--muted);margin-top:4px">• ${c.module}: ${c.status || (c.healthy?'ok':'check')}</div>`).join("")}
+          </div>`;
+      } else if (appState.activeTab === "devices") {
+        sub.textContent = "PAIRED NODES (SONAM / BLUETOOTH / WI-FI)";
+        let devs = [], msgs = [], toggles = appState.toggles || {};
+        try {
+          const [devsRes, msgRes, togRes] = await Promise.all([api("/devices"), api("/messages/recent"), api("/toggles")]);
+          devs = devsRes.devices || [];
+          msgs = msgRes.messages || [];
+          toggles = togRes.toggles || toggles;
+          appState.devices = devs;
+          appState.toggles = toggles;
+        } catch (err) {}
+        const sonamOnline = devs.some(d => ((d.node_role || "").toLowerCase() === "sonam" || d.platform === "android") && d.is_online);
+        body.innerHTML = `
+          <div class="card">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+              <div>
+                <strong style="color:var(--cyan)">🔗 Bluetooth &amp; Wi-Fi Auto-Link (PREET ↔ SONAM)</strong>
+                <div style="font-size:12px;color:var(--muted);margin-top:3px">Scan &amp; pair via Bluetooth for automatic verification and auto-reconnect in range, or use a one-time LAN verification code.</div>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap">
+                <button class="mini-btn cyan-solid" onclick="scanNearbyBluetooth()">📶 Scan Bluetooth</button>
+                <button class="mini-btn active" onclick="generateSonamPairCode()">🔄 Random LAN Code</button>
+              </div>
+            </div>
+            <div class="switch-row" style="margin-top:12px;padding-top:10px;border-top:1px solid rgba(56,226,255,0.2)">
+              <span><strong>🔒 Lock Desktop When Paired Device Disconnects</strong></span>
+              <input type="checkbox" ${toggles.proximity_auto_lock ? 'checked' : ''} onchange="updateFeatureToggle('proximity_auto_lock', this.checked)" />
+            </div>
+            <div class="switch-row">
+              <span><strong>🔔 Notifications Center (${sonamOnline ? 'SONAM + LOCAL' : 'LOCAL'})</strong></span>
+              <div style="display:flex;gap:6px">
+                <button class="mini-btn" style="padding:4px 10px;font-size:11px" onclick="closeSettings();openNotificationsPanel()">🔔 Open Notifications</button>
+                <button class="mini-btn" style="padding:4px 10px;font-size:11px" onclick="previewCallBanner()">📞 Test Call</button>
+                <button class="mini-btn" style="padding:4px 10px;font-size:11px" onclick="previewMessageBanner()">💬 Test Msg</button>
+              </div>
+            </div>
+          </div>
+          <div id="pairCodeBox"></div>
+          <div id="btScanBox"></div>
+          ${devs.map(d => {
+            const bat = (typeof d.battery_pct === "number" && d.battery_pct >= 0) ? `${d.battery_pct}%${d.is_charging ? ' ⚡' : ''}` : "N/A";
+            const stor = (typeof d.storage_free_gb === "number") ? `${d.storage_free_gb} GB free` : "N/A";
+            const roleTag = (d.node_role || (d.platform === "android" ? "sonam" : "preet")).toUpperCase();
+            return `
+              <div class="card">
+                <div style="display:flex;justify-content:space-between;align-items:center">
+                  <strong>${escapeHtml(d.label)} <span style="font-size:11px;color:var(--cyan)">[${roleTag}]</span></strong>
+                  <span style="font-weight:700;color:${d.is_online?'var(--green)':'var(--amber)'}">${d.is_online?'● CONNECTED':'○ OFFLINE'}</span>
+                </div>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:12px;color:var(--muted);margin:8px 0">
+                  <div>Battery: <strong style="color:var(--text)">${bat}</strong></div>
+                  <div>Storage: <strong style="color:var(--text)">${stor}</strong></div>
+                  <div>Bluetooth: <strong style="color:var(--text)">${escapeHtml(d.bt_name || 'Not bound')}</strong></div>
+                  <div>Trust: <strong style="color:var(--text)">${escapeHtml(d.trust_state || 'active')}</strong></div>
+                </div>
+                ${d.role !== 'core+agent' ? `
+                  <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
+                    <button class="mini-btn active" onclick="ringPairedDevice('${escapeHtml(d.device_id)}')">🔔 Ring Device</button>
+                    <button class="mini-btn" onclick="revokePairedDevice('${escapeHtml(d.device_id)}')">Revoke</button>
+                    <button class="mini-btn halt" onclick="removePairedDevice('${escapeHtml(d.device_id)}')">🗑 Remove</button>
+                  </div>` : ''}
+              </div>`;
+          }).join("")}
+          <div class="card">
+            <strong style="color:var(--cyan)">💬 All-Time Notification Center</strong>
+            <div style="font-size:12px;color:var(--muted);margin-top:6px">Calls, SMS, WhatsApp &amp; social notifications appear inside the unified 🔔 Notifications panel (prioritizing SONAM when connected).</div>
+          </div>`;
+      }
+    }
+
+    function replayStartupDots() {
+      const dur = appState.config?.startup_duration_sec || 6.5;
+      closeSettings();
+      engine.startIntro(dur);
+      api("/companion/event", { method: "POST", body: JSON.stringify({ replay_intro: true, gesture: "pulse" }) }).catch(() => {});
+    }
+
+    function openNumberedOverlay(title, items, subKey, kind) {
+      document.getElementById("overlayTitle").textContent = title;
+      document.getElementById("overlayBody").innerHTML = items.map(it =>
+        `<div class="overlay-item clickable" onclick="pickNumberedItem(${it.index}, '${kind}')">
+           <span class="num-badge">${it.index}</span><strong>${it.title || it.name}</strong>
+           <div style="font-size:10.5px;color:var(--muted);word-break:break-all;margin-top:3px">${it[subKey] || ""}</div>
+         </div>`
+      ).join("");
+      document.getElementById("overlayPanel").classList.add("open");
+    }
+
+    function openFindingsOverlay(findings) {
+      document.getElementById("overlayTitle").textContent = "SUSPICIOUS FILE ALERT";
+      document.getElementById("overlayBody").innerHTML = findings.map(f =>
+        `<div class="overlay-item" style="border-color:rgba(244,63,94,0.65)">
+           <strong style="color:#fda4af">⚠ ${f.name}</strong>
+           <div style="font-size:11px;color:var(--muted);margin-top:3px">${(f.reasons || []).join(", ")}</div>
+           <div style="font-size:10px;color:var(--muted);word-break:break-all;margin-top:2px">${f.path}</div>
+         </div>`
+      ).join("");
+      document.getElementById("overlayPanel").classList.add("open");
+    }
+
+    async function pickNumberedItem(idx, kind) {
+      closeOverlay();
+      await handleSpokenOrTyped((kind === "call" ? "call number " : "open number ") + idx, "text");
+    }
+
+    function openApprovalOverlay(task) {
+      document.getElementById("overlayTitle").textContent = "APPROVAL REQUIRED";
+      const pinBox = task.risk === "high"
+        ? `<input id="approvalPinInput" type="password" class="field" placeholder="Owner PIN (if set)" style="margin:6px 0" />`
+        : "";
+      document.getElementById("overlayBody").innerHTML = `
+        <div class="overlay-item">
+          <strong>${task.capability}</strong> (${task.risk} risk)
+          <div style="margin:6px 0">${task.result_message || ""}</div>
+          ${pinBox}
+          <div style="display:flex;gap:8px;margin-top:6px">
+            <button class="mini-btn cyan-solid" style="flex:1;justify-content:center" onclick="approveOverlayTask('${task.task_id}', ${task.risk === 'high'})">Approve</button>
+            <button class="mini-btn halt" style="flex:1;justify-content:center" onclick="rejectOverlayTask('${task.task_id}')">Reject</button>
+          </div>
+        </div>`;
+      document.getElementById("overlayPanel").classList.add("open");
+    }
+
+    async function approveOverlayTask(id, isHigh) {
+      const pin = isHigh ? (document.getElementById("approvalPinInput")?.value.trim() || undefined) : undefined;
+      const res = await api(`/tasks/${id}/approve`, { method: "POST", body: JSON.stringify({ pin }) });
+      closeOverlay();
+      speakOut(res.result_message || "Approved, Sir.");
+    }
+
+    async function rejectOverlayTask(id) {
+      await api(`/tasks/${id}/reject`, { method: "POST", body: "{}" });
+      closeOverlay();
+      speakOut("Cancelled, Sir.");
+    }
+
+    function closeOverlay() {
+      const p = document.getElementById("overlayPanel");
+      p.classList.remove("open");
+      p.classList.remove("visible");
+    }
+
+    function escapeHtml(s) {
+      return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
+
+    async function sendQuickCommand(cmd) {
+      closeOverlay();
+      await handleSpokenOrTyped(cmd, "text");
+    }
+
+    async function saveCustomGreeting() {
+      const val = document.getElementById("customGreetingInput")?.value.trim();
+      if (!val) return;
+      const res = await api("/tasks", { method: "POST", body: JSON.stringify({ input: "save greeting " + val, input_source: "text" }) });
+      showSettingsFeedback(res.result_message || "Custom greeting saved.", false);
+    }
+
+    async function refreshNotificationBadge() {
+      try {
+        const res = await api("/notifications");
+        const count = (res.sonam_connected ? (res.sonam || []).length : 0) + (res.local || []).length;
+        const badge = document.getElementById("notifBadge");
+        if (badge) {
+          badge.textContent = String(count);
+          badge.classList.toggle("show", count > 0);
+        }
+      } catch (e) {}
+    }
+
+    function renderNotificationCardHtml(n, isSonam) {
+      const nid = escapeHtml(n.notif_id);
+      const isCall = n.category === "call";
+      const hasReply = Boolean(n.replied_text);
+      const replyControls = isCall
+        ? `<div class="btn-row" style="margin-top:8px">
+             <button class="btn-accept" onclick="sendQuickCommand('pick my call');dismissNotification('${nid}')">📞 Accept</button>
+             <button class="btn-reject" onclick="sendQuickCommand('decline call');dismissNotification('${nid}')">✕ Decline</button>
+           </div>`
+        : ((isSonam || n.category === "message")
+            ? `<div class="notif-reply-row">
+                 <input id="reply-${nid}" placeholder="Quick reply..." onkeydown="if(event.key==='Enter'){replyToNotification('${nid}');}" />
+                 <button class="mini-btn active" style="padding:4px 9px;font-size:11px" onclick="replyToNotification('${nid}')">Reply</button>
+               </div>`
+            : "");
+      return `
+        <div class="notif-card ${isSonam ? 'sonam' : ''}" id="ncard-${nid}">
+          <button class="notif-close-x" title="Dismiss" onclick="dismissNotification('${nid}')">✕</button>
+          <div style="font-size:11px;color:${isSonam ? 'var(--green)' : 'var(--cyan)'};font-weight:700">${escapeHtml((n.source_app || 'system').toUpperCase())}</div>
+          <div style="font-size:13px;font-weight:700;margin-top:2px">${escapeHtml(n.title || '')}</div>
+          <div style="font-size:12px;color:#d8ecff;margin-top:2px">${escapeHtml(n.body || '')}</div>
+          ${hasReply ? `<div style="font-size:11px;color:var(--green);margin-top:4px">Replied: ${escapeHtml(n.replied_text)}</div>` : ""}
+          ${replyControls}
+        </div>`;
+    }
+
+    async function openNotificationsPanel() {
+      const panel = document.getElementById("overlayPanel");
+      const titleEl = document.getElementById("overlayTitle");
+      const bodyEl = document.getElementById("overlayBody");
+      titleEl.textContent = "NOTIFICATIONS";
+      try {
+        const res = await api("/notifications");
+        const sonamList = res.sonam_connected ? (res.sonam || []) : [];
+        const localList = res.local || [];
+        let html = `<div style="display:flex;justify-content:flex-end;margin-bottom:6px"><button class="mini-btn" style="padding:3px 9px;font-size:11px" onclick="clearAllNotifications()">Clear All</button></div>`;
+        if (res.sonam_connected) {
+          html += `<div class="notif-section-title">📱 SONAM NOTIFICATIONS (PRIORITY • CONNECTED)</div>`;
+          html += sonamList.length
+            ? sonamList.map(n => renderNotificationCardHtml(n, true)).join("")
+            : `<div style="font-size:11.5px;color:var(--muted);margin-bottom:8px">No unread SONAM notifications.</div>`;
+        }
+        const hostName = escapeHtml(appState.profile?.device_name || "Device");
+        html += `<div class="notif-section-title">💻 ${hostName.toUpperCase()} NOTIFICATIONS</div>`;
+        html += localList.length
+          ? localList.map(n => renderNotificationCardHtml(n, false)).join("")
+          : `<div style="font-size:11.5px;color:var(--muted)">No unread device notifications.</div>`;
+        bodyEl.innerHTML = html;
+        panel.classList.add("open");
+        panel.classList.add("visible");
+        refreshNotificationBadge();
+      } catch (e) {}
+    }
+
+    async function dismissNotification(notifId) {
+      await api(`/notifications/${encodeURIComponent(notifId)}/dismiss`, { method: "POST", body: "{}" }).catch(() => {});
+      document.getElementById(`ncard-${notifId}`)?.remove();
+      refreshNotificationBadge();
+    }
+
+    async function clearAllNotifications() {
+      await api("/notifications/clear", { method: "POST", body: "{}" }).catch(() => {});
+      await openNotificationsPanel();
+    }
+
+    async function replyToNotification(notifId) {
+      const inp = document.getElementById(`reply-${notifId}`);
+      const txt = inp?.value.trim();
+      if (!txt) return;
+      await api(`/notifications/${encodeURIComponent(notifId)}/reply`, { method: "POST", body: JSON.stringify({ text: txt }) });
+      await openNotificationsPanel();
+    }
+
+    function openCallOverlay(call) {
+      openNotificationsPanel();
+    }
+
+    function openMessageOverlay(msg) {
+      openNotificationsPanel();
+    }
+
+    async function previewCallBanner() {
+      await api("/calls/incoming", { method: "POST", body: JSON.stringify({ caller_name: "Incoming Call Demo", caller_number: "+91 98XXXXXX10", source_app: "phone" }) });
+      closeSettings();
+    }
+
+    async function previewMessageBanner() {
+      await api("/messages/incoming", { method: "POST", body: JSON.stringify({ sender: "WhatsApp Contact", preview: "Hey, check PREET 2.0 on your desktop!", source_app: "whatsapp" }) });
+      closeSettings();
+    }
+
+    function refreshTargetPill() {
+      const pill = document.getElementById("targetOverridePill");
+      if (!pill) return;
+      const connectedPeers = (appState.devices || []).filter(d => d.role !== "core+agent" && d.is_online);
+      pill.classList.remove("preet", "sonam");
+      if (connectedPeers.length === 0) {
+        appState.targetOverride = "auto";
+        pill.textContent = "PREET";
+        pill.classList.add("preet");
+        pill.title = "Active device: PREET";
+        return;
+      }
+      if (appState.targetOverride === "preet") {
+        pill.textContent = "Target: PREET";
+        pill.classList.add("preet");
+      } else if (appState.targetOverride === "sonam") {
+        pill.textContent = "Target: SONAM";
+        pill.classList.add("sonam");
+      } else {
+        pill.textContent = "Target: Auto";
+      }
+      pill.title = "Cycle target: Auto → PREET → SONAM";
+    }
+
+    function cycleTargetOverride() {
+      const connectedPeers = (appState.devices || []).filter(d => d.role !== "core+agent" && d.is_online);
+      if (connectedPeers.length === 0) {
+        refreshTargetPill();
+        return;
+      }
+      const order = ["auto", "preet", "sonam"];
+      appState.targetOverride = order[(order.indexOf(appState.targetOverride) + 1) % order.length];
+      refreshTargetPill();
+    }
+
+    function updateLinkStatusChip(devices) {
+      refreshTargetPill();
+      const chip = document.getElementById("linkStatusChip");
+      if (!chip) return;
+      const sonam = (devices || []).find(d => (d.node_role || "").toLowerCase() === "sonam" || d.platform === "android");
+      if (sonam && sonam.is_online) {
+        const bat = (typeof sonam.battery_pct === "number" && sonam.battery_pct >= 0) ? ` ${sonam.battery_pct}%` : "";
+        chip.textContent = `SONAM • Online${bat}`;
+        chip.classList.remove("offline");
+        chip.classList.add("online");
+      } else {
+        chip.textContent = "SONAM • Offline";
+        chip.classList.remove("online");
+        chip.classList.add("offline");
+      }
+    }
+
+    async function updateFeatureToggle(key, val) {
+      const res = await api("/toggles", { method: "PUT", body: JSON.stringify({ [key]: val }) });
+      if (res.toggles) appState.toggles = res.toggles;
+    }
+
+    async function pairBluetoothAuto(btName, connected) {
+      try {
+        const res = await api("/bluetooth/pair-auto", {
+          method: "POST",
+          body: JSON.stringify({ bt_name: btName, connected: !!connected, label: btName, platform: "android", node_role: "sonam" }),
+        });
+        if (!res.paired) {
+          showSettingsFeedback(res.error || "Could not link Bluetooth device.", true);
+          return;
+        }
+        showSettingsFeedback(`Linked and verified ${btName} via Bluetooth.`, false);
+        renderSettingsTab();
+      } catch (err) {
+        showSettingsFeedback(err.message || "Device pairing failed.", true);
+      }
+    }
+
+    async function removePairedDevice(deviceId) {
+      await api(`/devices/${encodeURIComponent(deviceId)}/remove`, { method: "POST", body: "{}" }).catch(() => {});
+      showSettingsFeedback("Device removed.", false);
+      renderSettingsTab();
+    }
+
+    async function generateSonamPairCode(btName = "") {
+      try {
+        const res = await api("/pairing/code", {
+          method: "POST",
+          body: JSON.stringify({ device_id: btName ? undefined : "sonam-android", label: btName ? `SONAM (${btName})` : "SONAM", bt_name: btName }),
+        });
+        if (!res.code) {
+          showSettingsFeedback(res.error || "Could not generate pairing code.", true);
+          return;
+        }
+        const box = document.getElementById("pairCodeBox");
+        if (box) {
+          box.innerHTML = `
+            <div class="card" style="border-color:var(--cyan)">
+              <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+                <div>
+                  <strong>Random Verification Code (120s):</strong>
+                  <div style="font-size:26px;font-weight:900;letter-spacing:5px;color:var(--cyan);margin-top:4px">${escapeHtml(res.code)}</div>
+                </div>
+                <button class="mini-btn active" onclick="generateSonamPairCode('${escapeHtml(btName)}')">↻ New Random Code</button>
+              </div>
+              <div style="font-size:12px;color:var(--muted);margin-top:8px;line-height:1.6">
+                • <strong>Core URL for SONAM App:</strong> <code style="color:var(--text)">${escapeHtml(res.core_url || '')}</code><br/>
+                • <strong>Bluetooth Host:</strong> <code style="color:var(--text)">${escapeHtml(res.bluetooth_host || '')}</code>${btName ? ` · Bound BT: <strong style="color:var(--green)">${escapeHtml(btName)}</strong>` : ''}<br/>
+                • Open <strong>SONAM Android → ⚙ Settings → Pair with PREET</strong>, tap <em>Auto-Discover</em> (or enter the Core URL), enter code <strong>${escapeHtml(res.code)}</strong>, and tap <em>Verify &amp; Pair</em>.
+              </div>
+            </div>`;
+        }
+      } catch (err) {}
+    }
+
+    async function scanNearbyBluetooth() {
+      const box = document.getElementById("btScanBox");
+      if (!box) return;
+      box.innerHTML = `<div class="card" style="color:var(--cyan)">Scanning paired/nearby Bluetooth devices...</div>`;
+      try {
+        const res = await api("/bluetooth/nearby");
+        const list = res.devices || [];
+        if (!list.length) {
+          box.innerHTML = `<div class="card" style="color:var(--muted)">No paired Bluetooth devices detected yet. Pair your Android phone in OS Bluetooth Settings first, or use Wi-Fi Auto-Discover with the Fresh Random Code above.</div>`;
+          return;
+        }
+        box.innerHTML = `
+          <div class="card">
+            <strong style="color:var(--cyan)">📶 Bluetooth Devices Detected (${list.length})</strong>
+            ${list.map(b => `
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;padding:8px 10px;border-radius:10px;background:rgba(12,29,66,0.72)">
+                <div>
+                  <strong>${escapeHtml(b.name)}</strong>
+                  <span style="font-size:11px;margin-left:8px;color:${b.connected?'var(--green)':'var(--muted)'}">${b.connected?'● Connected':'Paired'}</span>
+                </div>
+                <button class="mini-btn cyan-solid" style="padding:5px 11px;font-size:11.5px" onclick="pairBluetoothAuto('${escapeHtml(b.name)}', ${!!b.connected})">Auto-Link Bluetooth</button>
+              </div>`).join("")}
+          </div>`;
+      } catch (err) {
+        box.innerHTML = `<div class="card" style="color:var(--amber)">Bluetooth scan unavailable right now.</div>`;
+      }
+    }
+
+    async function ringPairedDevice(deviceId) {
+      const res = await api(`/devices/${encodeURIComponent(deviceId)}/ring`, { method: "POST", body: "{}" });
+      const msg = res.speak_text || res.result_message || "Ring dispatched.";
+      showSettingsFeedback(msg, res.ok === false);
+      if (res.ok === false) speakOut(msg);
+    }
+
+    async function revokePairedDevice(deviceId) {
+      await api(`/devices/${encodeURIComponent(deviceId)}/revoke`, { method: "POST", body: "{}" });
+      renderSettingsTab();
+    }
+
+    async function syncRealtimeBridge() {
+      if (appState.manualShutdown) return;
+      try {
+        const res = await api("/companion/state");
+        if (res.toggles) appState.toggles = res.toggles;
+        if (Array.isArray(res.devices)) {
+          appState.devices = res.devices;
+          updateLinkStatusChip(res.devices);
+        }
+        const events = Array.isArray(res.events) ? res.events : [];
+        for (const ev of events) {
+          if (!ev || !ev.seq || ev.seq <= appState.lastEventSeq) continue;
+          appState.lastEventSeq = ev.seq;
+          if (ev.event_type === "link_restored" && appState.toggles?.corner_hud_toast !== false) {
+            const p = ev.payload || {};
+            engine.showCornerConnectedToast(p.label || "SONAM", p.battery_pct, false);
+          } else if (ev.event_type === "link_lost" && appState.toggles?.corner_hud_toast !== false) {
+            const p = ev.payload || {};
+            engine.showCornerConnectedToast(p.label || "SONAM", -1, true);
+          } else if (ev.event_type === "incoming_call" || ev.event_type === "incoming_message" || ev.event_type === "notification_added") {
+            openNotificationsPanel();
+          } else if (ev.event_type === "timer_expired") {
+            const p = ev.payload || {};
+            speakOut(p.message || "Timer finished, Sir.");
+          }
+        }
+      } catch (err) {}
+    }
+    setInterval(syncRealtimeBridge, 1200);
+
+    function showSettingsFeedback(msg, isError = false) {
+      const el = document.getElementById("settingsFeedback");
+      if (!el) return;
+      if (!msg) { el.style.display = "none"; el.textContent = ""; return; }
+      el.style.display = "block";
+      el.style.borderColor = isError ? "rgba(244,63,94,0.65)" : "rgba(56,226,255,0.45)";
+      el.style.color = isError ? "#fda4af" : "var(--cyan)";
+      el.textContent = msg;
+    }
+
+    async function shutDownPreet() {
+      clearTimeout(continuousTimer);
+      appState.manualShutdown = true;
+      await api("/assistant/shutdown", { method: "POST", body: "{}" }).catch(() => {});
+      setMode("standby", "idle");
+      updateOwnerPill();
+      showSettingsFeedback("Shutting down PREET cleanly...", false);
+      speakOut("Shutting down now, Sir. Open Settings and tap Start whenever you need me.");
+      if (hasNativeBridge && window.webkit.messageHandlers.preetShutDownNow) {
+        window.webkit.messageHandlers.preetShutDownNow.postMessage(true);
+      }
+      renderSettingsTab();
+    }
+
+    async function startPreet() {
+      if (appState.halted) {
+        const pin = document.getElementById("resumePinInput")?.value.trim() || undefined;
+        const res = await api("/resume", { method: "POST", body: JSON.stringify({ pin }) }).catch(() => ({ resumed: false }));
+        if (!res.resumed) {
+          showSettingsFeedback("Incorrect Owner PIN.", true);
+          return;
+        }
+        appState.halted = false;
+      }
+      appState.manualShutdown = false;
+      showSettingsFeedback("");
+      await api("/assistant/start", { method: "POST", body: "{}" }).catch(() => {});
+      if (hasNativeBridge && window.webkit.messageHandlers.preetStartAssistantNow) {
+        window.webkit.messageHandlers.preetStartAssistantNow.postMessage(true);
+      }
+      closeSettings();
+      updateOwnerPill();
+      setMode("idle", "happy");
+      appState.lastActivityAt = Date.now();
+      appState.standby = false;
+      const nick = appState.profile?.nickname && appState.profile.nickname !== "Sir"
+        ? appState.profile.nickname
+        : (appState.profile?.display_name || "Himanshu");
+      speakOut(`Always right here for you, ${nick}.`);
+    }
+
+    function quitBackgroundCompletely() {
+      if (hasNativeBridge && window.webkit.messageHandlers.preetQuitCompletely) {
+        window.webkit.messageHandlers.preetQuitCompletely.postMessage(true);
+      } else {
+        api("/system/shutdown-for-upgrade", { method: "POST", body: "{}" }).catch(() => {});
+        showCaption("PREET Background Companion stopped.");
+      }
+    }
+
+    async function bootStartup() {
+      try {
+        let [st, cfg] = await Promise.all([api("/startup"), api("/companion/config")]);
+        appState.profile = st.profile || appState.profile;
+        const obDev = document.getElementById("obDevice");
+        if (obDev) {
+          const host = String(st.profile?.active_core_host || "").toLowerCase();
+          if (host.includes("win") || navigator.userAgent.includes("Windows")) obDev.value = "My Windows PC";
+          else if (host.includes("linux") || navigator.userAgent.includes("Linux")) obDev.value = "My Linux PC";
+        }
+        appState.permissions = st.permissions || appState.permissions;
+        appState.authMode = st.auth_mode || appState.authMode;
+        appState.audioRouting = st.audio_routing || appState.audioRouting;
+        applyAppConfig(cfg);
+        refreshFullscreenState();
+        pokeHudActivity();
+
+        appState.halted = !!st.profile?.force_halted;
+        appState.manualShutdown = !!st.manual_shutdown;
+        if (cfg.continuous_mic === false && !appState.manualShutdown && !appState.halted) {
+          cfg = await api("/companion/config", { method: "PUT", body: JSON.stringify({ continuous_mic: true }) });
+          applyAppConfig(cfg);
+        }
+        updateOwnerPill();
+        refreshNotificationBadge();
+        if (!appState.introPlayed && cfg.startup_animation_enabled !== false) {
+          appState.introPlayed = true;
+          engine.startIntro(cfg.startup_duration_sec || 6.5);
+        }
+        if (appState.manualShutdown || appState.halted) {
+          setMode("standby", "idle");
+          showCaption("PREET is Shut Down. Tap ⚙️ Settings → Power & Devices → ▶ Start PREET.");
+          return;
+        }
+
+        if (!appState.greetedOnce && st.greeting?.greeting) {
+          appState.greetedOnce = true;
+          appState.lastCommandAt = Date.now();
+          engine.triggerGesture("pulse", 2.0);
+          setMode("greeting", "happy");
+          const overdue = (st.pending_work || []).slice(0, 2).map(x => x.message).join(", ");
+          const greetMsg = overdue
+            ? `${st.greeting.greeting} You have unfinished work waiting: ${overdue}.`
+            : st.greeting.greeting;
+          speakOut(greetMsg);
+        } else if (cfg.continuous_mic && appState.permissions.microphone !== "denied") {
+          startListeningNow();
+        }
+      } catch (e) {
+        showCaption("PREET Core offline.");
+      }
+    }
+
+    // Check due reminders every 5 seconds so "remind me after xyz time" speaks right on time!
+    setInterval(async () => {
+      if (appState.manualShutdown || appState.halted) return;
+      try {
+        const res = await api("/reminders/due");
+        if (res.due_reminders && res.due_reminders.length > 0 && !processingBusy) {
+          const msg = "Reminder, Sir: " + res.due_reminders.map(r => r.message).join(". ");
+          speakOut(msg);
+        }
+      } catch (err) {}
+    }, 5000);
+
+    setInterval(() => {
+      if (!appState.halted && !appState.standby && (Date.now() - appState.lastActivityAt) > 60000) {
+        appState.standby = true;
+        setMode("standby", "idle");
+      }
+    }, 5000);
+
+    setInterval(() => {
+      if (hasNativeBridge && appState.config?.continuous_mic !== false && !appState.halted && !appState.manualShutdown && !processingBusy) {
+        if ((appState.mode === "idle" || appState.mode === "standby") &&
+            appState.permissions.microphone !== "denied" &&
+            !document.getElementById("onboardingModal").classList.contains("open")) {
+          startListeningNow(false);
+        }
+      }
+    }, 6500);
+
+    dockCtrl = window.attachCornerBlastButton(document.getElementById("cornerDockBtn"), engine, {
+      onClick: () => {
+        const next = !(appState.config?.desktop_items_visible);
+        updateCompConfig({ desktop_items_visible: next });
+        window.webkit?.messageHandlers?.preetSetDesktopAppsVisible?.postMessage(next);
+      },
+      onMove: (x, y) => updateCompConfig({ dock_btn: { x, y } }),
+    });
+
+    bootStartup();
+  </script>
+</body>
+</html>
