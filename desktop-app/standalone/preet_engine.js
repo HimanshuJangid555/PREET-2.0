@@ -538,11 +538,11 @@
       ctx.save();
       ctx.rotate(t * 0.65);
       const sweepR = rect.w * 0.92;
-      const sweepGrad = ctx.createRadialGradient(0, 0, rect.w * 0.18, 0, 0, sweepR);
-      sweepGrad.addColorStop(0, `rgba(${accentRgb}, 0.0)`);
-      sweepGrad.addColorStop(0.65, `rgba(${accentRgb}, 0.11)`);
-      sweepGrad.addColorStop(1, `rgba(${accentRgb}, 0.24)`);
-      ctx.fillStyle = sweepGrad;
+      const radarSweepGrad = ctx.createRadialGradient(0, 0, rect.w * 0.18, 0, 0, sweepR);
+      radarSweepGrad.addColorStop(0, `rgba(${accentRgb}, 0.0)`);
+      radarSweepGrad.addColorStop(0.65, `rgba(${accentRgb}, 0.11)`);
+      radarSweepGrad.addColorStop(1, `rgba(${accentRgb}, 0.24)`);
+      ctx.fillStyle = radarSweepGrad;
       ctx.beginPath();
       ctx.moveTo(0, 0);
       ctx.arc(0, 0, sweepR, -0.34, 0);
