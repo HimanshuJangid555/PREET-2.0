@@ -38,6 +38,11 @@ public class PreetWallpaperService extends WallpaperService {
         private final Paint glowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint bmpPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
         private final Paint subPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final android.graphics.Path hexPath = new android.graphics.Path();
+        private final RectF avatarRect = new RectF();
+        private int lastW = 0, lastH = 0;
+        private float cachedHexR = 0f;
+        private int frameDelayMs = 33;
         private Bitmap featheredAvatar;
 
         private final Runnable drawRunner = new Runnable() {
@@ -64,8 +69,12 @@ public class PreetWallpaperService extends WallpaperService {
             BitmapFactory.Options opts = new BitmapFactory.Options();
             opts.inPreferredConfig = Bitmap.Config.ARGB_8888;
             android.app.ActivityManager am = (android.app.ActivityManager) getSystemService(ACTIVITY_SERVICE);
-            if (am != null && am.isLowRamDevice()) {
+            android.app.ActivityManager.MemoryInfo mi = new android.app.ActivityManager.MemoryInfo();
+            if (am != null) am.getMemoryInfo(mi);
+            boolean lowMem = (am != null && am.isLowRamDevice()) || (mi.totalMem > 0 && mi.totalMem <= 4_800_000_000L);
+            if (lowMem) {
                 opts.inSampleSize = 2;
+                frameDelayMs = 50;
             }
             Bitmap raw = BitmapFactory.decodeResource(getResources(), R.drawable.preet_avatar, opts);
             if (raw != null) {
@@ -116,12 +125,15 @@ public class PreetWallpaperService extends WallpaperService {
                     c.drawRect(0, 0, w, h, bgPaint);
 
                     float haloR = minDim * 0.44f;
-                    glowPaint.setShader(new RadialGradient(
-                        cx, cy, haloR * 1.15f,
-                        new int[]{Color.argb(95, 56, 189, 248), Color.argb(36, 49, 46, 129), Color.TRANSPARENT},
-                        new float[]{0f, 0.55f, 1f},
-                        Shader.TileMode.CLAMP
-                    ));
+                    if (w != lastW || h != lastH) {
+                        lastW = w; lastH = h;
+                        glowPaint.setShader(new RadialGradient(
+                            cx, cy, haloR * 1.15f,
+                            new int[]{Color.argb(95, 56, 189, 248), Color.argb(36, 49, 46, 129), Color.TRANSPARENT},
+                            new float[]{0f, 0.55f, 1f},
+                            Shader.TileMode.CLAMP
+                        ));
+                    }
                     c.drawCircle(cx, cy, haloR * 1.15f, glowPaint);
 
                     c.save();
@@ -132,14 +144,17 @@ public class PreetWallpaperService extends WallpaperService {
                     c.translate(0, -minDim * 0.16f);
                     c.rotate(-t * 16f);
                     float hexR = haloR * 0.78f;
-                    android.graphics.Path hex = new android.graphics.Path();
-                    for (int s = 0; s <= 6; s++) {
-                        double a = (s / 6.0) * Math.PI * 2.0;
-                        float px = (float) Math.cos(a) * hexR;
-                        float py = (float) Math.sin(a) * hexR;
-                        if (s == 0) hex.moveTo(px, py); else hex.lineTo(px, py);
+                    if (Math.abs(hexR - cachedHexR) > 1f) {
+                        cachedHexR = hexR;
+                        hexPath.reset();
+                        for (int s = 0; s <= 6; s++) {
+                            double a = (s / 6.0) * Math.PI * 2.0;
+                            float px = (float) Math.cos(a) * hexR;
+                            float py = (float) Math.sin(a) * hexR;
+                            if (s == 0) hexPath.moveTo(px, py); else hexPath.lineTo(px, py);
+                        }
                     }
-                    c.drawPath(hex, outerRingPaint);
+                    c.drawPath(hexPath, outerRingPaint);
                     c.rotate(t * 30f);
                     c.drawCircle(0, 0, haloR * 0.72f, haloPaint);
                     c.rotate(-t * 44f);
@@ -151,7 +166,8 @@ public class PreetWallpaperService extends WallpaperService {
                         float pw = ph * (756f / 1344f);
                         float breath = 1.0f + 0.008f * (float) Math.sin(t * 1.6f);
                         c.scale(breath, breath);
-                        c.drawBitmap(featheredAvatar, null, new RectF(-pw * 0.5f, -ph * 0.5f, pw * 0.5f, ph * 0.5f), bmpPaint);
+                        avatarRect.set(-pw * 0.5f, -ph * 0.5f, pw * 0.5f, ph * 0.5f);
+                        c.drawBitmap(featheredAvatar, null, avatarRect, bmpPaint);
                     }
 
                     c.restore();
@@ -159,8 +175,8 @@ public class PreetWallpaperService extends WallpaperService {
             } finally {
                 if (c != null) holder.unlockCanvasAndPost(c);
             }
-            t += 0.035f;
-            if (visible) handler.postDelayed(drawRunner, 33);
+            t += (frameDelayMs / 1000f);
+            if (visible) handler.postDelayed(drawRunner, frameDelayMs);
         }
     }
 }

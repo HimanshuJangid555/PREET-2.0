@@ -133,9 +133,18 @@ public class MainActivity extends Activity {
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Set<String> seenAlerts = new HashSet<>();
+    private final java.util.concurrent.atomic.AtomicBoolean discoveringLan = new java.util.concurrent.atomic.AtomicBoolean(false);
+    private final java.util.concurrent.atomic.AtomicBoolean hbInFlight = new java.util.concurrent.atomic.AtomicBoolean(false);
+    private CharacterStageView stageView;
 
     private class CharacterStageView extends View {
         private float t = 0f;
+        private int frameDelayMs = 33;
+        private boolean lowRamPhone = false;
+        private int lastW = 0, lastH = 0, lastAccent = 0;
+        private float cachedHexR = 0f;
+        private final android.graphics.Path hexPath = new android.graphics.Path();
+        private final RectF avatarRect = new RectF();
         private final Paint bg = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint halo = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint outerRing = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -143,6 +152,7 @@ public class MainActivity extends Activity {
         private final Paint bmpPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
         private final Paint core = new Paint(Paint.ANTI_ALIAS_FLAG);
         private Bitmap featheredAvatar;
+        private boolean stageRunning = false;
 
         CharacterStageView(Context ctx) {
             super(ctx);
@@ -159,8 +169,12 @@ public class MainActivity extends Activity {
 
             BitmapFactory.Options bOpts = new BitmapFactory.Options();
             android.app.ActivityManager actMgr = (android.app.ActivityManager) ctx.getSystemService(Context.ACTIVITY_SERVICE);
-            if (actMgr != null && actMgr.isLowRamDevice()) {
+            android.app.ActivityManager.MemoryInfo mi = new android.app.ActivityManager.MemoryInfo();
+            if (actMgr != null) actMgr.getMemoryInfo(mi);
+            lowRamPhone = (actMgr != null && actMgr.isLowRamDevice()) || (mi.totalMem > 0 && mi.totalMem <= 4_800_000_000L);
+            if (lowRamPhone) {
                 bOpts.inSampleSize = 2;
+                frameDelayMs = 50;
             }
             Bitmap raw = BitmapFactory.decodeResource(getResources(), R.drawable.preet_avatar, bOpts);
             if (raw != null) {
@@ -180,15 +194,28 @@ public class MainActivity extends Activity {
                 featheredAvatar = out;
                 raw.recycle();
             }
-            post(ticker);
+            startTicker();
+        }
+
+        void startTicker() {
+            if (!stageRunning) {
+                stageRunning = true;
+                post(ticker);
+            }
+        }
+
+        void stopTicker() {
+            stageRunning = false;
+            removeCallbacks(ticker);
         }
 
         private final Runnable ticker = new Runnable() {
             @Override
             public void run() {
-                t += 0.04f;
+                if (!stageRunning) return;
+                t += (frameDelayMs / 1000f);
                 invalidate();
-                postDelayed(this, 33);
+                postDelayed(this, frameDelayMs);
             }
         };
 
@@ -208,12 +235,15 @@ public class MainActivity extends Activity {
             halo.setColor(Color.argb(130, Color.red(accentRgb), Color.green(accentRgb), Color.blue(accentRgb)));
 
             float haloR = minDim * 0.43f;
-            glow.setShader(new RadialGradient(
-                    cx, cy, haloR * 1.18f,
-                    new int[]{Color.argb(isSpeaking ? 130 : 80, Color.red(accentRgb), Color.green(accentRgb), Color.blue(accentRgb)), Color.argb(30, 49, 46, 129), Color.TRANSPARENT},
-                    new float[]{0f, 0.55f, 1f},
-                    Shader.TileMode.CLAMP
-            ));
+            if (w != lastW || h != lastH || accentRgb != lastAccent) {
+                lastW = w; lastH = h; lastAccent = accentRgb;
+                glow.setShader(new RadialGradient(
+                        cx, cy, haloR * 1.18f,
+                        new int[]{Color.argb(95, Color.red(accentRgb), Color.green(accentRgb), Color.blue(accentRgb)), Color.argb(30, 49, 46, 129), Color.TRANSPARENT},
+                        new float[]{0f, 0.55f, 1f},
+                        Shader.TileMode.CLAMP
+                ));
+            }
             c.drawCircle(cx, cy, haloR * 1.18f, glow);
 
             c.save();
@@ -221,32 +251,37 @@ public class MainActivity extends Activity {
 
             c.save();
             c.translate(0, -minDim * 0.24f);
-            // Rotating hexagonal reactor + 36-bar voice equalizer behind character (zero dot on character)
             c.save();
             c.rotate(-t * 16f);
             float hexR = haloR * 0.62f;
-            android.graphics.Path hex = new android.graphics.Path();
-            for (int s = 0; s <= 6; s++) {
-                double a = (s / 6.0) * Math.PI * 2.0;
-                float px = (float) Math.cos(a) * hexR;
-                float py = (float) Math.sin(a) * hexR;
-                if (s == 0) hex.moveTo(px, py); else hex.lineTo(px, py);
+            if (Math.abs(hexR - cachedHexR) > 1f) {
+                cachedHexR = hexR;
+                hexPath.reset();
+                for (int s = 0; s <= 6; s++) {
+                    double a = (s / 6.0) * Math.PI * 2.0;
+                    float px = (float) Math.cos(a) * hexR;
+                    float py = (float) Math.sin(a) * hexR;
+                    if (s == 0) hexPath.moveTo(px, py); else hexPath.lineTo(px, py);
+                }
             }
-            c.drawPath(hex, outerRing);
+            c.drawPath(hexPath, outerRing);
             c.restore();
 
-            float voiceBoost = isSpeaking ? 1.0f : (isListening ? 0.45f : 0.12f);
-            float eqBaseR = haloR * 0.70f;
-            core.setColor(accentRgb);
-            core.setStrokeWidth(2.6f);
-            for (int b = 0; b < 36; b++) {
-                double ang = (b / 36.0) * Math.PI * 2.0 - t * 0.6;
-                float barLen = minDim * 0.010f + voiceBoost * minDim * 0.042f * Math.abs((float) Math.sin(t * 7f + b * 0.8f));
-                c.drawLine(
-                    (float) Math.cos(ang) * eqBaseR, (float) Math.sin(ang) * eqBaseR,
-                    (float) Math.cos(ang) * (eqBaseR + barLen), (float) Math.sin(ang) * (eqBaseR + barLen),
-                    core
-                );
+            if (!lowRamPhone || isSpeaking || isListening) {
+                float voiceBoost = isSpeaking ? 1.0f : (isListening ? 0.45f : 0.12f);
+                float eqBaseR = haloR * 0.70f;
+                core.setColor(accentRgb);
+                core.setStrokeWidth(2.4f);
+                int bars = lowRamPhone ? 24 : 36;
+                for (int b = 0; b < bars; b++) {
+                    double ang = (b / (double) bars) * Math.PI * 2.0 - t * 0.6;
+                    float barLen = minDim * 0.010f + voiceBoost * minDim * 0.040f * Math.abs((float) Math.sin(t * 7f + b * 0.8f));
+                    c.drawLine(
+                        (float) Math.cos(ang) * eqBaseR, (float) Math.sin(ang) * eqBaseR,
+                        (float) Math.cos(ang) * (eqBaseR + barLen), (float) Math.sin(ang) * (eqBaseR + barLen),
+                        core
+                    );
+                }
             }
 
             c.rotate(t * 22f);
@@ -265,7 +300,8 @@ public class MainActivity extends Activity {
                 float breathScale = 1.0f + (isSpeaking ? 0.015f * Math.abs((float) Math.sin(t * 7f)) : 0.008f * (float) Math.sin(t * 1.6f));
                 c.rotate(swayDeg);
                 c.scale(breathScale, breathScale);
-                c.drawBitmap(featheredAvatar, null, new RectF(-pw * 0.5f, -ph * 0.5f, pw * 0.5f, ph * 0.5f), bmpPaint);
+                avatarRect.set(-pw * 0.5f, -ph * 0.5f, pw * 0.5f, ph * 0.5f);
+                c.drawBitmap(featheredAvatar, null, avatarRect, bmpPaint);
                 c.restore();
             }
             c.restore();
@@ -296,11 +332,19 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        if (stageView != null) stageView.startTicker();
         refreshLiveInfoPanel();
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
                 && continuousMic && !halted && !isListening && !isSpeaking) {
-            handler.postDelayed(this::startVoiceInput, 450);
+            handler.postDelayed(this::startVoiceInput, 650);
         }
+    }
+
+    @Override
+    protected void onPause() {
+        stopListeningSync();
+        if (stageView != null) stageView.stopTicker();
+        super.onPause();
     }
 
     @Override
@@ -427,8 +471,8 @@ public class MainActivity extends Activity {
             return true;
         }
         long sinceSpeech = System.currentTimeMillis() - lastSpeechEndedAt;
-        if (sinceSpeech < 2800 && !lastSpokenText.isEmpty()) {
-            if (lastSpokenText.contains(clean) && clean.length() >= 4) {
+        if (sinceSpeech < 1200 && !lastSpokenText.isEmpty()) {
+            if (lastSpokenText.contains(clean) && clean.length() >= 8) {
                 return true;
             }
         }
@@ -437,6 +481,10 @@ public class MainActivity extends Activity {
 
     private void initContinuousSpeechRecognizer() {
         if (!SpeechRecognizer.isRecognitionAvailable(this)) return;
+        if (speechRecognizer != null) {
+            try { speechRecognizer.destroy(); } catch (Exception ignored) {}
+            speechRecognizer = null;
+        }
         speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this);
         speechRecognizer.setRecognitionListener(new RecognitionListener() {
             @Override public void onReadyForSpeech(Bundle params) {
@@ -456,8 +504,12 @@ public class MainActivity extends Activity {
                 isListening = false;
                 visualState = "idle";
                 statusPill.setText(halted ? "  •  SHUT DOWN" : "  •  READY");
+                if (error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY || error == SpeechRecognizer.ERROR_CLIENT || error == SpeechRecognizer.ERROR_AUDIO) {
+                    initContinuousSpeechRecognizer();
+                }
                 if (continuousMic && !halted && !isSpeaking && error != SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) {
-                    handler.postDelayed(() -> startVoiceInput(), 750);
+                    int delay = (error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT) ? 350 : 900;
+                    handler.postDelayed(() -> startVoiceInput(), delay);
                 }
             }
             @Override public void onResults(Bundle results) {
@@ -562,11 +614,11 @@ public class MainActivity extends Activity {
         heroFrame.setLayoutParams(new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, screenH));
 
-        CharacterStageView stage = new CharacterStageView(this);
-        stage.setOnClickListener(v -> {
+        stageView = new CharacterStageView(this);
+        stageView.setOnClickListener(v -> {
             if (!halted) startVoiceInput();
         });
-        heroFrame.addView(stage);
+        heroFrame.addView(stageView);
 
         LinearLayout topBar = new LinearLayout(this);
         topBar.setOrientation(LinearLayout.HORIZONTAL);
@@ -1086,15 +1138,6 @@ public class MainActivity extends Activity {
             if (!fromRemote && continuousMic) handler.postDelayed(this::startVoiceInput, 350);
             return;
         }
-
-        // > 1 minute idle -> require saying "SONAM" (or hey/wake) to wake for local voice; remote PREET commands bypass idle gate
-        if (!fromRemote && System.currentTimeMillis() - lastActivityAt > 60_000L) {
-            if (!lowRaw.matches(".*\\b(sonam|hey\\s+sonam|ok\\s+sonam|preet|hey|wake)\\b.*")) {
-                captionView.setText("Idle > 1 min: Say 'SONAM' to wake me.");
-                if (continuousMic) handler.postDelayed(this::startVoiceInput, 350);
-                return;
-            }
-        }
         lastActivityAt = System.currentTimeMillis();
 
         // Explicit Remote Routing to PREET Desktop ("Sonam, lock preet", "volume up on preet", or Target Pill = PREET)
@@ -1436,13 +1479,15 @@ public class MainActivity extends Activity {
             String part = hr < 12 ? "Good morning" : (hr < 17 ? "Good afternoon" : "Good evening");
             speak(part + ", " + owner + "! Always right here whenever you need me.");
         } else {
-            SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
-            String coreUrl = prefs.getString("core_url", "");
-            if (!coreUrl.isEmpty()) {
-                forwardToCore(coreUrl, raw, "preet");
-            } else {
-                speak("Sir, sorry I don't understand.");
+            if ("preet".equals(targetOverride)) {
+                SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
+                String coreUrl = prefs.getString("core_url", "");
+                if (!coreUrl.isEmpty()) {
+                    forwardToCore(coreUrl, raw, "preet");
+                    return;
+                }
             }
+            speak("Sir, sorry I don't understand.");
         }
     }
 
@@ -1662,85 +1707,90 @@ public class MainActivity extends Activity {
 
     private void discoverPreetCoreOnLan(EditText targetEt) {
         final boolean quiet = (targetEt == null);
+        if (!discoveringLan.compareAndSet(false, true)) return;
         if (!quiet) speak("Searching for PREET on your Wi-Fi network, Sir.");
         new Thread(() -> {
-            String localIp = getLocalWifiIp();
-            // 1) Try UDP broadcast (global + directed subnet)
-            try (DatagramSocket sock = new DatagramSocket()) {
-                sock.setBroadcast(true);
-                sock.setSoTimeout(1600);
-                byte[] req = "PREET_DISCOVER_V2".getBytes("UTF-8");
-                sock.send(new DatagramPacket(req, req.length, InetAddress.getByName("255.255.255.255"), 8767));
+            try {
+                String localIp = getLocalWifiIp();
+                // 1) Try UDP broadcast (global + directed subnet)
+                try (DatagramSocket sock = new DatagramSocket()) {
+                    sock.setBroadcast(true);
+                    sock.setSoTimeout(1600);
+                    byte[] req = "PREET_DISCOVER_V2".getBytes("UTF-8");
+                    sock.send(new DatagramPacket(req, req.length, InetAddress.getByName("255.255.255.255"), 8767));
+                    if (localIp.contains(".") && !"127.0.0.1".equals(localIp)) {
+                        String prefix = localIp.substring(0, localIp.lastIndexOf('.') + 1);
+                        try {
+                            sock.send(new DatagramPacket(req, req.length, InetAddress.getByName(prefix + "255"), 8767));
+                        } catch (Exception ignored) {}
+                    }
+                    byte[] buf = new byte[1024];
+                    DatagramPacket pkt = new DatagramPacket(buf, buf.length);
+                    sock.receive(pkt);
+                    JSONObject obj = new JSONObject(new String(pkt.getData(), 0, pkt.getLength(), "UTF-8"));
+                    String foundUrl = obj.optString("core_url", "");
+                    if (!foundUrl.isEmpty()) {
+                        String hostName = obj.optString("host", "PREET");
+                        getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                            .putString("core_url", foundUrl)
+                            .putString("core_host_name", hostName)
+                            .apply();
+                        runOnUiThread(() -> {
+                            if (targetEt != null) targetEt.setText(foundUrl);
+                            refreshLiveInfoPanel();
+                        });
+                        if (!quiet) speak("Found " + hostName + ". Enter the 6-digit random code to pair, Sir.");
+                        return;
+                    }
+                } catch (Exception ignored) {}
+
+                // 2) Fallback: Fast 8-thread /24 HTTP /api/v1/health scan when UDP broadcast is filtered
                 if (localIp.contains(".") && !"127.0.0.1".equals(localIp)) {
                     String prefix = localIp.substring(0, localIp.lastIndexOf('.') + 1);
-                    try {
-                        sock.send(new DatagramPacket(req, req.length, InetAddress.getByName(prefix + "255"), 8767));
-                    } catch (Exception ignored) {}
-                }
-                byte[] buf = new byte[1024];
-                DatagramPacket pkt = new DatagramPacket(buf, buf.length);
-                sock.receive(pkt);
-                JSONObject obj = new JSONObject(new String(pkt.getData(), 0, pkt.getLength(), "UTF-8"));
-                String foundUrl = obj.optString("core_url", "");
-                if (!foundUrl.isEmpty()) {
-                    String hostName = obj.optString("host", "PREET");
-                    getSharedPreferences(PREFS, MODE_PRIVATE).edit()
-                        .putString("core_url", foundUrl)
-                        .putString("core_host_name", hostName)
-                        .apply();
-                    runOnUiThread(() -> {
-                        if (targetEt != null) targetEt.setText(foundUrl);
-                        refreshLiveInfoPanel();
-                    });
-                    if (!quiet) speak("Found PREET at " + obj.optString("host", "Desktop") + ". Enter the 6-digit random code from PREET to pair, Sir.");
-                    return;
-                }
-            } catch (Exception ignored) {}
-
-            // 2) Fallback: Fast parallel /24 HTTP /api/v1/health scan when UDP broadcast is filtered
-            if (localIp.contains(".") && !"127.0.0.1".equals(localIp)) {
-                String prefix = localIp.substring(0, localIp.lastIndexOf('.') + 1);
-                final java.util.concurrent.atomic.AtomicReference<String> discovered = new java.util.concurrent.atomic.AtomicReference<>("");
-                java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(24);
-                java.util.concurrent.CountDownLatch latch = new java.util.concurrent.CountDownLatch(254);
-                for (int host = 1; host <= 254; host++) {
-                    final String candidate = "http://" + prefix + host + ":8765";
-                    pool.submit(() -> {
-                        try {
-                            if (!discovered.get().isEmpty()) return;
-                            HttpURLConnection conn = (HttpURLConnection) new URL(candidate + "/api/v1/health").openConnection();
-                            conn.setConnectTimeout(350);
-                            conn.setReadTimeout(350);
-                            if (conn.getResponseCode() == 200) {
-                                BufferedReader hbr = new BufferedReader(new InputStreamReader(conn.getInputStream()));
-                                StringBuilder hsb = new StringBuilder();
-                                String hl;
-                                while ((hl = hbr.readLine()) != null) hsb.append(hl);
-                                JSONObject ho = new JSONObject(hsb.toString());
-                                if ("PREET".equalsIgnoreCase(ho.optString("product", ""))) {
-                                    discovered.compareAndSet("", candidate);
+                    final java.util.concurrent.atomic.AtomicReference<String> discovered = new java.util.concurrent.atomic.AtomicReference<>("");
+                    java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(8);
+                    java.util.concurrent.CountDownLatch latch = new java.util.concurrent.CountDownLatch(254);
+                    for (int host = 1; host <= 254; host++) {
+                        final String candidate = "http://" + prefix + host + ":8765";
+                        pool.submit(() -> {
+                            try {
+                                if (!discovered.get().isEmpty()) return;
+                                HttpURLConnection conn = (HttpURLConnection) new URL(candidate + "/api/v1/health").openConnection();
+                                conn.setConnectTimeout(260);
+                                conn.setReadTimeout(260);
+                                if (conn.getResponseCode() == 200) {
+                                    BufferedReader hbr = new BufferedReader(new InputStreamReader(conn.getInputStream()));
+                                    StringBuilder hsb = new StringBuilder();
+                                    String hl;
+                                    while ((hl = hbr.readLine()) != null) hsb.append(hl);
+                                    JSONObject ho = new JSONObject(hsb.toString());
+                                    if ("PREET".equalsIgnoreCase(ho.optString("product", ""))) {
+                                        discovered.compareAndSet("", candidate);
+                                    }
                                 }
+                            } catch (Exception ignored) {
+                            } finally {
+                                latch.countDown();
                             }
-                        } catch (Exception ignored) {
-                        } finally {
-                            latch.countDown();
-                        }
-                    });
+                        });
+                    }
+                    try { latch.await(4, java.util.concurrent.TimeUnit.SECONDS); } catch (Exception ignored) {}
+                    pool.shutdownNow();
+                    String found = discovered.get();
+                    if (!found.isEmpty()) {
+                        getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString("core_url", found).apply();
+                        runOnUiThread(() -> {
+                            if (targetEt != null) targetEt.setText(found);
+                            refreshLiveInfoPanel();
+                        });
+                        if (!quiet) speak("Found PREET on Wi-Fi. Enter the 6-digit random code to pair, Sir.");
+                        return;
+                    }
                 }
-                try { latch.await(4, java.util.concurrent.TimeUnit.SECONDS); } catch (Exception ignored) {}
-                pool.shutdownNow();
-                String found = discovered.get();
-                if (!found.isEmpty()) {
-                    getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString("core_url", found).apply();
-                    runOnUiThread(() -> {
-                        if (targetEt != null) targetEt.setText(found);
-                        refreshLiveInfoPanel();
-                    });
-                    if (!quiet) speak("Found PREET on Wi-Fi. Enter the 6-digit random code from PREET to pair, Sir.");
-                    return;
-                }
+                if (!quiet) speak("Could not auto-discover PREET on Wi-Fi. Make sure both devices are on the same Wi-Fi or Hotspot, Sir.");
+            } finally {
+                discoveringLan.set(false);
             }
-            if (!quiet) speak("Could not auto-discover PREET on Wi-Fi. Make sure both devices are on the same Wi-Fi or Hotspot, Sir.");
         }).start();
     }
 
@@ -1844,7 +1894,7 @@ public class MainActivity extends Activity {
         handler.postDelayed(new Runnable() {
             @Override
             public void run() {
-                if (!halted) {
+                if (!halted && hbInFlight.compareAndSet(false, true)) {
                     SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
                     String baseUrl = prefs.getString("core_url", "").trim();
                     if (!baseUrl.isEmpty()) {
@@ -1865,6 +1915,7 @@ public class MainActivity extends Activity {
                                 conn.setRequestProperty("Content-Type", "application/json");
                                 conn.setDoOutput(true);
                                 conn.setConnectTimeout(3000);
+                                conn.setReadTimeout(3000);
                                 JSONObject hb = new JSONObject();
                                 hb.put("node_id", "sonam-android");
                                 hb.put("label", Build.MODEL != null && !Build.MODEL.isEmpty() ? Build.MODEL : "Android Phone");
@@ -1885,16 +1936,17 @@ public class MainActivity extends Activity {
                             } catch (Exception ignored) {
                                 hbFailures++;
                                 updateLinkChipUi(false);
-                                if (hbFailures == 2) {
-                                    discoverPreetCoreOnLan(null);
-                                }
+                            } finally {
+                                hbInFlight.set(false);
                             }
                         }).start();
+                    } else {
+                        hbInFlight.set(false);
                     }
                 }
-                handler.postDelayed(this, 5000);
+                handler.postDelayed(this, 6000);
             }
-        }, 2500);
+        }, 3000);
     }
 
     private void startRemoteCommandServer() {
