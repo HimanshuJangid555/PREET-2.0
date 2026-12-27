@@ -475,7 +475,7 @@ class PreetCoreRuntime:
             )
         return {
             "sonam_connected": sonam_connected,
-            "sonam_label": sonam_peer.get("label", "SONAM") if sonam_peer else "SONAM",
+            "sonam_label": (sonam_peer.get("label") or sonam_peer.get("bt_name") or "Connected Device") if sonam_peer else "",
             "sonam": [dict(r) for r in sonam_rows],
             "local": [dict(r) for r in local_rows],
         }
@@ -1031,6 +1031,8 @@ class PreetCoreRuntime:
                 "recent_tasks": recent_tasks,
                 "devices": self.devices.list_devices(),
                 "mode": self.get_companion_state().get("mode", "idle"),
+                "lan_ip": self._get_local_lan_ip(),
+                "lan_port": int(os.environ.get("PREET_PORT", "8765")),
             }
         if method == "GET" and path == "/api/v1/processes":
             return 200, self.processes.scan_running_processes()
@@ -1457,6 +1459,23 @@ class PreetCoreRuntime:
             return 200, {**ev, "notif_id": notif["notif_id"]}
         if method == "GET" and path == "/api/v1/notifications":
             return 200, self.get_unified_notifications()
+        if method == "POST" and path == "/api/v1/notifications/ingest":
+            items = body.get("items") if isinstance(body.get("items"), list) else [body]
+            created = []
+            for it in items:
+                if not isinstance(it, dict):
+                    continue
+                title = str(it.get("title") or it.get("sender") or "Notification").strip()
+                created.append(self.record_notification(
+                    source_node=str(it.get("source_node") or ("sonam" if it.get("device_id") else "local")),
+                    category=str(it.get("category") or "notification"),
+                    title=title,
+                    body=str(it.get("body") or it.get("preview") or ""),
+                    sender=str(it.get("sender") or ""),
+                    source_app=str(it.get("source_app") or "system"),
+                    device_id=it.get("device_id"),
+                ))
+            return 200, {"ingested": len(created), "items": created}
         if method == "POST" and path == "/api/v1/notifications/clear":
             cnt = self.clear_notifications(source_node=body.get("source_node"))
             return 200, {"cleared": cnt}

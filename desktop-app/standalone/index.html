@@ -401,7 +401,7 @@
   <button id="ownerPill" class="owner-pill" onclick="openSettings('userinfo')" title="User &amp; System Info">
     <span class="owner-dot" id="ownerDot"></span>
     <span id="ownerPillText">Himanshu • Protected</span>
-    <span id="linkStatusChip" class="link-chip offline" onclick="event.stopPropagation(); openSettings('devices')" title="Paired Node Status">SONAM • Offline</span>
+    <span id="linkStatusChip" class="link-chip offline" style="display:none" onclick="event.stopPropagation(); openSettings('devices')" title="Paired Device Status"></span>
   </button>
   <button class="corner-notif-btn" onclick="openNotificationsPanel()" title="Notifications">🔔 Notifications <span id="notifBadge" class="notif-badge">0</span></button>
   <button class="corner-settings-btn" onclick="openSettings('hub')" title="Settings">⚙️ Settings</button>
@@ -441,9 +441,10 @@
     </div>
 
     <div class="hud-panel" onclick="openSettings('devices')">
-      <div class="hud-phead"><span>DEVICE LINK MATRIX</span><span id="idxSonamState" style="color:var(--amber)">STANDBY</span></div>
+      <div class="hud-phead"><span>NETWORK &amp; LINK MATRIX</span><span id="idxSonamState" style="color:var(--muted)">0 LINKED</span></div>
       <div class="hud-row"><span>Primary Node</span><span id="idxHostNode" class="hud-val">PREET</span></div>
-      <div class="hud-row"><span>SONAM Phone</span><span id="idxSonamInfo" class="hud-val">Not Connected</span></div>
+      <div class="hud-row"><span>LAN Core</span><span id="idxLanVal" class="hud-val">--</span></div>
+      <div class="hud-row"><span>Linked Device</span><span id="idxSonamInfo" class="hud-val">No Devices Connected</span></div>
     </div>
   </div>
 
@@ -453,14 +454,12 @@
       <div class="hud-row"><span>Processes</span><span id="idxProcVal" class="hud-val">--</span></div>
       <div class="hud-row"><span>Heavy / Alert</span><span id="idxHeavyVal" class="hud-val">--</span></div>
       <div class="hud-row"><span>Core Engine</span><span class="hud-val" style="color:var(--green)">Offline Ready</span></div>
-      <div class="hud-row"><span>Notifications</span><span id="idxNotifVal" class="hud-val">0 Unread</span></div>
     </div>
 
-    <div class="hud-panel" onclick="openSettings('voice')">
-      <div class="hud-phead"><span>OPERATIONS &amp; ACTIVITY</span><span id="idxRemVal" style="color:var(--cyan)">0 Due</span></div>
-      <div class="hud-row"><span>Next Reminder</span><span id="idxNextRem" class="hud-val">All clear</span></div>
-      <div id="idxCmdList">
-        <div class="hud-log-line">› Listening offline ready...</div>
+    <div class="hud-panel" onclick="openNotificationsPanel()">
+      <div class="hud-phead"><span>LIVE NOTIFICATIONS</span><span id="idxNotifVal" style="color:var(--cyan)">0 Unread</span></div>
+      <div id="idxNotifFeed">
+        <div class="hud-log-line">› No unread notifications.</div>
       </div>
     </div>
 
@@ -1663,11 +1662,11 @@
         const sonamList = res.sonam_connected ? (res.sonam || []) : [];
         const localList = res.local || [];
         let html = `<div style="display:flex;justify-content:flex-end;margin-bottom:6px"><button class="mini-btn" style="padding:3px 9px;font-size:11px" onclick="clearAllNotifications()">Clear All</button></div>`;
-        if (res.sonam_connected) {
-          html += `<div class="notif-section-title">📱 SONAM NOTIFICATIONS (PRIORITY • CONNECTED)</div>`;
+        if (res.sonam_connected && res.sonam_label) {
+          html += `<div class="notif-section-title">📱 ${escapeHtml(res.sonam_label.toUpperCase())} NOTIFICATIONS (PRIORITY • CONNECTED)</div>`;
           html += sonamList.length
             ? sonamList.map(n => renderNotificationCardHtml(n, true)).join("")
-            : `<div style="font-size:11.5px;color:var(--muted);margin-bottom:8px">No unread SONAM notifications.</div>`;
+            : `<div style="font-size:11.5px;color:var(--muted);margin-bottom:8px">No unread notifications from ${escapeHtml(res.sonam_label)}.</div>`;
         }
         const hostName = escapeHtml(appState.profile?.device_name || "Device");
         html += `<div class="notif-section-title">💻 ${hostName.toUpperCase()} NOTIFICATIONS</div>`;
@@ -1757,16 +1756,19 @@
       refreshTargetPill();
       const chip = document.getElementById("linkStatusChip");
       if (!chip) return;
-      const sonam = (devices || []).find(d => (d.node_role || "").toLowerCase() === "sonam" || d.platform === "android");
-      if (sonam && sonam.is_online) {
-        const bat = (typeof sonam.battery_pct === "number" && sonam.battery_pct >= 0) ? ` ${sonam.battery_pct}%` : "";
-        chip.textContent = `SONAM • Online${bat}`;
+      const peer = (devices || []).find(d => d.role !== "core+agent" && d.is_online);
+      if (peer) {
+        const nm = peer.label || peer.bt_name || "Connected Device";
+        const bat = (typeof peer.battery_pct === "number" && peer.battery_pct >= 0) ? ` ${peer.battery_pct}%` : "";
+        chip.textContent = `${nm} • Online${bat}`;
         chip.classList.remove("offline");
         chip.classList.add("online");
+        chip.style.display = "inline-flex";
       } else {
-        chip.textContent = "SONAM • Offline";
+        chip.textContent = "";
         chip.classList.remove("online");
         chip.classList.add("offline");
+        chip.style.display = "none";
       }
     }
 
@@ -2116,17 +2118,21 @@
         if (gv) gv.textContent = gTxt;
         if (dv) dv.textContent = `${stor.free_gb ?? "?"} / ${stor.total_gb ?? "?"} GB`;
 
-        const sonam = (rep.devices || []).find(d => (d.node_role || "").toLowerCase() === "sonam" || d.platform === "android");
+        const lanEl = document.getElementById("idxLanVal");
+        if (lanEl && rep.lan_ip) lanEl.textContent = `${rep.lan_ip}:${rep.lan_port || 8765}`;
+
+        const peer = (rep.devices || []).find(d => d.role !== "core+agent" && d.is_online);
         const ss = document.getElementById("idxSonamState");
         const siEl = document.getElementById("idxSonamInfo");
         const rDot = document.getElementById("idxRadarDot");
-        if (sonam && sonam.is_online) {
+        if (peer) {
+          const pName = peer.label || peer.bt_name || "Connected Device";
           if (ss) { ss.textContent = "CONNECTED"; ss.style.color = "var(--green)"; }
-          if (siEl) siEl.textContent = `${sonam.label || "SONAM"} (${sonam.battery_pct >= 0 ? sonam.battery_pct + "%" : "OK"})`;
+          if (siEl) siEl.textContent = `${pName}${peer.battery_pct >= 0 ? " (" + peer.battery_pct + "%)" : ""}`;
           if (rDot) rDot.setAttribute("opacity", "1");
         } else {
-          if (ss) { ss.textContent = "OFFLINE"; ss.style.color = "var(--amber)"; }
-          if (siEl) siEl.textContent = "Not Connected";
+          if (ss) { ss.textContent = "0 LINKED"; ss.style.color = "var(--muted)"; }
+          if (siEl) siEl.textContent = "No Devices Connected";
           if (rDot) rDot.setAttribute("opacity", "0.2");
         }
 
@@ -2134,23 +2140,20 @@
         const pv = document.getElementById("idxProcVal");
         const hv = document.getElementById("idxHeavyVal");
         const nv = document.getElementById("idxNotifVal");
+        const nf = document.getElementById("idxNotifFeed");
         const susp = Number(sec.suspicious_count || 0);
         if (sb) { sb.textContent = susp > 0 ? `${susp} ALERT` : "CLEAN"; sb.style.color = susp > 0 ? "var(--red)" : "var(--green)"; }
         if (pv) pv.textContent = `${sec.total_processes ?? "--"} Active`;
         if (hv) hv.textContent = `${sec.heavy_count ?? 0} Heavy / ${sec.unusual_count ?? 0} Alert`;
-        const unread = (notifs.sonam_connected ? (notifs.sonam || []).length : 0) + (notifs.local || []).length;
-        if (nv) nv.textContent = `${unread} Unread`;
-
-        const rmv = document.getElementById("idxRemVal");
-        const nrm = document.getElementById("idxNextRem");
-        const cl = document.getElementById("idxCmdList");
-        if (rmv) rmv.textContent = `${rep.reminders_count ?? 0} Pending`;
-        if (nrm) nrm.textContent = rep.next_reminder || "All clear";
-        if (cl) {
-          const items = rep.recent_tasks || [];
-          cl.innerHTML = items.length
-            ? items.slice(0, 3).map(t => `<div class="hud-log-line">› ${escapeHtml(t.input)}</div>`).join("")
-            : `<div class="hud-log-line">› Listening offline ready...</div>`;
+        const allNotifs = [
+          ...(notifs.sonam_connected ? (notifs.sonam || []) : []),
+          ...(notifs.local || []),
+        ];
+        if (nv) nv.textContent = `${allNotifs.length} Unread`;
+        if (nf) {
+          nf.innerHTML = allNotifs.length
+            ? allNotifs.slice(0, 3).map(n => `<div class="hud-log-line">🔔 ${escapeHtml(n.title || n.sender || "Alert")}</div>`).join("")
+            : `<div class="hud-log-line">› No unread notifications.</div>`;
         }
         const vm = document.getElementById("idxVoiceMode");
         if (vm) vm.textContent = String(appState.mode || "idle").toUpperCase();

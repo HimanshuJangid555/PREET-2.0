@@ -511,13 +511,47 @@
         if (p >= 1.0) { this.intro.active = false; this.onIntroComplete(); }
       }
 
-      // 2. Holographic Concentric HUD Dial, Audio Equalizer Radial Ring, Micro-Telemetry Motes & Orbiting Nodes
+      // 2. Next-Gen JARVIS Tactical Reactor, Radar Sweep Cone, Hex Core & 48-Bar Dual Equalizer
       ctx.save();
       ctx.globalAlpha = modelOpacity;
       const gcx = rect.cx + hoverX;
       const gcy = rect.y + rect.h * 0.36 + hoverY;
       ctx.save();
       ctx.translate(gcx, gcy);
+
+      // Rotating hexagonal reactor core behind character
+      ctx.save();
+      ctx.rotate(-t * 0.14);
+      const hexR = rect.w * (0.52 + this.smoothVoice * 0.04);
+      ctx.strokeStyle = `rgba(${accentRgb}, ${(0.20 + this.smoothVoice * 0.25).toFixed(2)})`;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      for (let s = 0; s <= 6; s++) {
+        const a = (s / 6) * Math.PI * 2;
+        if (s === 0) ctx.moveTo(Math.cos(a) * hexR, Math.sin(a) * hexR);
+        else ctx.lineTo(Math.cos(a) * hexR, Math.sin(a) * hexR);
+      }
+      ctx.stroke();
+      ctx.restore();
+
+      // Rotating holographic radar sweep cone
+      ctx.save();
+      ctx.rotate(t * 0.65);
+      const sweepR = rect.w * 0.92;
+      const sweepGrad = ctx.createRadialGradient(0, 0, rect.w * 0.18, 0, 0, sweepR);
+      sweepGrad.addColorStop(0, `rgba(${accentRgb}, 0.0)`);
+      sweepGrad.addColorStop(0.65, `rgba(${accentRgb}, 0.11)`);
+      sweepGrad.addColorStop(1, `rgba(${accentRgb}, 0.24)`);
+      ctx.fillStyle = sweepGrad;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.arc(0, 0, sweepR, -0.34, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = `rgba(${accentRgb}, 0.55)`;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(sweepR, 0); ctx.stroke();
+      ctx.restore();
 
       // Outer precision degree tick ring (360-degree command reticle)
       const outerDialR = rect.w * 0.94;
@@ -537,13 +571,13 @@
       }
       ctx.restore();
 
-      // Audio-reactive 36-bar radial spectrum ring around core
-      const barBaseR = rect.w * 0.65;
-      for (let b = 0; b < 36; b++) {
-        const a = (b / 36) * Math.PI * 2 - t * 0.18;
-        const barAmp = (3.5 + this.smoothVoice * 24 * (0.45 + 0.55 * Math.abs(Math.sin(t * 9 + b * 0.9))));
-        ctx.strokeStyle = b % 3 === 0 ? `rgba(74, 222, 128, ${(0.35 + this.smoothVoice * 0.5).toFixed(2)})` : `rgba(${accentRgb}, ${(0.35 + this.smoothVoice * 0.5).toFixed(2)})`;
-        ctx.lineWidth = 2.0;
+      // Audio-reactive 48-bar dual-tone radial spectrum ring around core
+      const barBaseR = rect.w * 0.64;
+      for (let b = 0; b < 48; b++) {
+        const a = (b / 48) * Math.PI * 2 - t * 0.20;
+        const barAmp = (4.0 + this.smoothVoice * 28 * (0.45 + 0.55 * Math.abs(Math.sin(t * 10 + b * 0.85))));
+        ctx.strokeStyle = b % 4 === 0 ? `rgba(74, 222, 128, ${(0.38 + this.smoothVoice * 0.52).toFixed(2)})` : `rgba(${accentRgb}, ${(0.36 + this.smoothVoice * 0.52).toFixed(2)})`;
+        ctx.lineWidth = 2.1;
         ctx.beginPath();
         ctx.moveTo(Math.cos(a) * barBaseR, Math.sin(a) * barBaseR);
         ctx.lineTo(Math.cos(a) * (barBaseR + barAmp), Math.sin(a) * (barBaseR + barAmp));

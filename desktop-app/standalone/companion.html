@@ -193,8 +193,8 @@
   </section>
 
   <section id="w-link" class="widget hidden" data-key="link">
-    <div class="w-head"><span>SONAM COMPANION LINK</span><button class="w-hide" onclick="hideWidget('link')">Hide</button></div>
-    <div class="row"><span>Device</span><span id="lNode" class="val">SONAM</span></div>
+    <div class="w-head"><span>LINKED DEVICE &amp; POWER</span><button class="w-hide" onclick="hideWidget('link')">Hide</button></div>
+    <div class="row"><span>Device</span><span id="lNode" class="val">--</span></div>
     <div class="row"><span>Status</span><span id="lStatus" class="val" style="color:var(--green)">CONNECTED</span></div>
     <div class="row"><span>Battery</span><span id="lBattery" class="val">--</span></div>
     <div class="row"><span>Storage Free</span><span id="lStorage" class="val">--</span></div>
@@ -211,11 +211,11 @@
   </section>
 
   <section id="w-activity" class="widget" data-key="activity">
-    <div class="w-head"><span>OPERATIONS &amp; ACTIVITY LOG</span><button class="w-hide" onclick="hideWidget('activity')">Hide</button></div>
-    <div class="row"><span>Active Reminders</span><span id="actRemVal" class="val">0 Pending</span></div>
-    <div class="row"><span>Next Due</span><span id="actNextRem" class="val">All clear</span></div>
+    <div class="w-head"><span>LIVE NOTIFICATIONS FEED</span><button class="w-hide" onclick="hideWidget('activity')">Hide</button></div>
+    <div class="row"><span>Unread Alerts</span><span id="actRemVal" class="val">0 Unread</span></div>
+    <div class="row"><span>Latest</span><span id="actNextRem" class="val">All clear</span></div>
     <div id="actCmdList" style="margin-top:6px">
-      <div class="cmd-log-item">System standing by...</div>
+      <div class="cmd-log-item">No unread notifications.</div>
     </div>
   </section>
 
@@ -509,17 +509,19 @@
         }
         document.getElementById("secProcVal").textContent = `${sec.total_processes ?? "--"} Active`;
         document.getElementById("secHeavyVal").textContent = `${sec.heavy_count ?? 0} Heavy / ${sec.unusual_count ?? 0} Alert`;
-        const unread = (notifs.sonam_connected ? (notifs.sonam || []).length : 0) + (notifs.local || []).length;
-        document.getElementById("secNotifVal").textContent = `${unread} Unread`;
+        const allNotifs = [
+          ...(notifs.sonam_connected ? (notifs.sonam || []) : []),
+          ...(notifs.local || []),
+        ];
+        document.getElementById("secNotifVal").textContent = `${allNotifs.length} Unread`;
 
-        document.getElementById("actRemVal").textContent = `${rep.reminders_count ?? 0} Active`;
-        document.getElementById("actNextRem").textContent = rep.next_reminder || "All clear";
+        document.getElementById("actRemVal").textContent = `${allNotifs.length} Unread`;
+        document.getElementById("actNextRem").textContent = allNotifs[0]?.title || "All clear";
         const cmdBox = document.getElementById("actCmdList");
         if (cmdBox) {
-          const items = rep.recent_tasks || [];
-          cmdBox.innerHTML = items.length
-            ? items.slice(0, 4).map(t => `<div class="cmd-log-item">› ${t.input} <span style="color:var(--green)">✓</span></div>`).join("")
-            : `<div class="cmd-log-item">› System ready — listening offline</div>`;
+          cmdBox.innerHTML = allNotifs.length
+            ? allNotifs.slice(0, 4).map(n => `<div class="cmd-log-item">🔔 ${n.title || n.sender || "Alert"}</div>`).join("")
+            : `<div class="cmd-log-item">› No unread notifications.</div>`;
         }
         const dot = document.getElementById("radarPeerDot");
         if (dot) dot.setAttribute("opacity", notifs.sonam_connected ? "1" : "0.2");
@@ -564,21 +566,21 @@
           const online = devs.filter((d) => d.is_online).length;
           document.getElementById("sDevs").textContent = `${online}/${devs.length} Online`;
 
-          const sonam = devs.find((d) => (d.node_role || "").toLowerCase() === "sonam" || d.platform === "android");
+          const peer = devs.find((d) => d.role !== "core+agent" && d.is_online);
           const linkEl = document.getElementById("w-link");
-          if (sonam && sonam.is_online) {
+          if (peer) {
             if (linkEl) {
               linkEl.dataset.sonamOnline = "1";
               linkEl.classList.remove("hidden");
             }
-            document.getElementById("lNode").textContent = sonam.label || "SONAM";
+            document.getElementById("lNode").textContent = peer.label || peer.bt_name || "Connected Device";
             const stEl = document.getElementById("lStatus");
             stEl.textContent = "CONNECTED";
             stEl.style.color = "var(--green)";
-            document.getElementById("lBattery").textContent = (typeof sonam.battery_pct === "number" && sonam.battery_pct >= 0)
-              ? `${sonam.battery_pct}%${sonam.is_charging ? " ⚡" : ""}`
+            document.getElementById("lBattery").textContent = (typeof peer.battery_pct === "number" && peer.battery_pct >= 0)
+              ? `${peer.battery_pct}%${peer.is_charging ? " ⚡" : ""}`
               : "--";
-            document.getElementById("lStorage").textContent = typeof sonam.storage_free_gb === "number" ? `${sonam.storage_free_gb} GB` : "--";
+            document.getElementById("lStorage").textContent = typeof peer.storage_free_gb === "number" ? `${peer.storage_free_gb} GB` : "--";
           } else if (linkEl) {
             linkEl.dataset.sonamOnline = "0";
             linkEl.classList.add("hidden");
