@@ -89,6 +89,13 @@ tar -xzf HJ-PREET-2.0.0-Linux.tar.gz && cd HJ-PREET-2.0.0-Linux
 - **Corner `"Connected"` / `"Disconnected"` HUD Toast:** Displays a non-blocking 3-second glassmorphic pill (`● Connected • SONAM • 88%` / `○ Disconnected • SONAM`) when link state changes.
 - **Incoming Call & Message Banners + Auto-Pause Media:** When SONAM receives a Phone, SMS, WhatsApp, Instagram, or Telegram call or message, PREET pauses desktop media automatically and opens a live HUD card (**`📞 Accept (PC Mic)`**, **`✕ Decline`**, **`🔊 Read Aloud`**, **`✓ Dismiss`**) on both the main PREET app and Desktop Companion.
 - **5th Companion Widget (`SONAM Companion Link`):** Displays Node, Status, Battery %, Free Storage, and masked Network IP (`Hidden (Protected)`) cleanly stacked below the 4 desktop telemetry cards.
+- **Cybernetic Eye HUD Toggle & Quantum Shockwave:** Floating circular Cyber-Eye lens on the Desktop & UI toggles Desktop Apps/Pure View (`Show/Hide Items`) with hexagonal quantum lattice shockwaves, 3D orbital gyro rings, orbiting telemetry nodes, and tactical corner reticles (preserving the exact HJ character portrait).
+- **100% Offline AI Agents Suite (Zero Cloud APIs):**
+  - **Offline Dictionary (`dictionary.json`):** Say `"define algorithm"` or `"meaning of quantum"` completely offline.
+  - **Workspace Matrix Presets:** `"coding mode"`, `"study mode"`, `"gaming mode"`, `"cyber audit mode"`, `"chill mode"`, `"creator mode"` — orchestrates local apps, audio, and display settings.
+  - **Macro Protocols:** `"protocol lockdown"`, `"protocol focus"`, `"protocol cinema"`, `"protocol night"`.
+  - **Cerebro Semantic Memory Graph & Timers:** `"link PREET Core to SQLite Brain"`, `"recall SQLite Brain"`, `"set timer for 2 minutes"`, `"scan lan"`, `"organize downloads"` / `"undo organize"`, `"clear clipboard"`.
+- **Background Continuity:** Closing the main console window keeps PREET Core, Voice/Alerts, Timers, Desktop Companion, and SONAM Link running seamlessly in the background.
 - **Modular Feature Toggles (DB v6 + Persistent Vault):**
   - `Proximity Auto-Lock` (**Default OFF** — one device never auto-locks another unless you turn it on)
   - `Corner "Connected" HUD Toast` (Default **ON**)
