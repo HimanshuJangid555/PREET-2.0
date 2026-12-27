@@ -511,7 +511,7 @@
         if (p >= 1.0) { this.intro.active = false; this.onIntroComplete(); }
       }
 
-      // 2. 3D Inclined Orbital Gyro Rings, Micro-Telemetry Code Motes & Orbiting Nodes
+      // 2. Holographic Concentric HUD Dial, Audio Equalizer Radial Ring, Micro-Telemetry Motes & Orbiting Nodes
       ctx.save();
       ctx.globalAlpha = modelOpacity;
       const gcx = rect.cx + hoverX;
@@ -519,20 +519,67 @@
       ctx.save();
       ctx.translate(gcx, gcy);
 
-      ctx.strokeStyle = `rgba(${accentRgb}, ${(0.36 + this.smoothVoice * 0.28).toFixed(2)})`;
-      ctx.lineWidth = 2.0;
+      // Outer precision degree tick ring (360-degree command reticle)
+      const outerDialR = rect.w * 0.94;
+      ctx.save();
+      ctx.rotate(t * 0.08);
+      for (let deg = 0; deg < 72; deg++) {
+        const a = (deg / 72) * Math.PI * 2;
+        const major = (deg % 6 === 0);
+        const r1 = outerDialR;
+        const r2 = outerDialR + (major ? 10 : 4.5);
+        ctx.strokeStyle = major ? `rgba(${accentRgb}, 0.55)` : `rgba(${accentRgb}, 0.22)`;
+        ctx.lineWidth = major ? 1.8 : 1.0;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a) * r1, Math.sin(a) * r1);
+        ctx.lineTo(Math.cos(a) * r2, Math.sin(a) * r2);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // Audio-reactive 36-bar radial spectrum ring around core
+      const barBaseR = rect.w * 0.65;
+      for (let b = 0; b < 36; b++) {
+        const a = (b / 36) * Math.PI * 2 - t * 0.18;
+        const barAmp = (3.5 + this.smoothVoice * 24 * (0.45 + 0.55 * Math.abs(Math.sin(t * 9 + b * 0.9))));
+        ctx.strokeStyle = b % 3 === 0 ? `rgba(74, 222, 128, ${(0.35 + this.smoothVoice * 0.5).toFixed(2)})` : `rgba(${accentRgb}, ${(0.35 + this.smoothVoice * 0.5).toFixed(2)})`;
+        ctx.lineWidth = 2.0;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a) * barBaseR, Math.sin(a) * barBaseR);
+        ctx.lineTo(Math.cos(a) * (barBaseR + barAmp), Math.sin(a) * (barBaseR + barAmp));
+        ctx.stroke();
+      }
+
+      // Segmented glowing arcs (JARVIS Command Core Rings)
+      ctx.save();
+      ctx.strokeStyle = `rgba(${accentRgb}, ${(0.42 + this.smoothVoice * 0.30).toFixed(2)})`;
+      ctx.lineWidth = 2.4;
       ctx.setLineDash([42, 16]);
       ctx.rotate(t * 0.32);
       ctx.beginPath(); ctx.arc(0, 0, rect.w * (0.58 + this.smoothVoice * 0.04), 0, Math.PI * 2); ctx.stroke();
       ctx.rotate(-t * 0.58);
       ctx.setLineDash([12, 18]);
-      ctx.strokeStyle = `rgba(167, 139, 250, ${(0.28 + this.smoothVoice * 0.24).toFixed(2)})`;
-      ctx.beginPath(); ctx.arc(0, 0, rect.w * 0.72, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = `rgba(34, 211, 238, ${(0.36 + this.smoothVoice * 0.28).toFixed(2)})`;
+      ctx.beginPath(); ctx.arc(0, 0, rect.w * 0.75, 0, Math.PI * 2); ctx.stroke();
       ctx.rotate(t * 0.85);
-      ctx.setLineDash([6, 28]);
-      ctx.strokeStyle = `rgba(${accentRgb}, 0.25)`;
+      ctx.setLineDash([8, 24]);
+      ctx.strokeStyle = `rgba(74, 222, 128, 0.30)`;
       ctx.beginPath(); ctx.arc(0, 0, rect.w * 0.88, 0, Math.PI * 2); ctx.stroke();
       ctx.setLineDash([]);
+      ctx.restore();
+
+      // Tactical targeting corner brackets around center
+      const brkR = rect.w * 0.99;
+      ctx.strokeStyle = `rgba(${accentRgb}, 0.45)`;
+      ctx.lineWidth = 1.6;
+      for (let q = 0; q < 4; q++) {
+        ctx.save();
+        ctx.rotate((q * Math.PI) / 2 + Math.PI / 4);
+        ctx.beginPath();
+        ctx.arc(0, 0, brkR, -0.14, 0.14);
+        ctx.stroke();
+        ctx.restore();
+      }
 
       for (let g = 0; g < 3; g++) {
         ctx.save();

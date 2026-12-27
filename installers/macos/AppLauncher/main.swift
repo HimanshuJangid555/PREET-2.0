@@ -287,27 +287,23 @@ final class PreetVoiceBridge: NSObject, AVSpeechSynthesizerDelegate {
         if clean.isEmpty { return true }
         if synthesizer.isSpeaking { return true }
         let wordCount = clean.split(separator: " ").count
-        if speechActiveFrames < 2 && !(wordCount >= 2 && lastConfidence >= 0.45) {
-            NSLog("PREET-VOICE rejected low-energy ambient sound (frames=%d): %@", speechActiveFrames, clean)
-            return true
-        }
-        if lastConfidence > 0.0 && lastConfidence < 0.35 && wordCount == 1 {
+        if lastConfidence > 0.0 && lastConfidence < 0.25 && wordCount == 1 {
             NSLog("PREET-VOICE rejected low-confidence noise (conf=%.2f): %@", lastConfidence, clean)
             return true
         }
-        let fillers: Set<String> = ["uh", "um", "ah", "oh", "hmm", "hm", "mm", "er", "a", "you", "the", "it", "yeah", "ok"]
+        let fillers: Set<String> = ["uh", "um", "ah", "oh", "hmm", "hm", "mm", "er"]
         if fillers.contains(clean) { return true }
         let sinceSpeech = Date().timeIntervalSince(lastSpeechEndedAt)
-        if sinceSpeech < 4.5 && !lastSpokenText.isEmpty {
-            if lastSpokenText.contains(clean) && clean.count >= 4 {
+        if sinceSpeech < 1.8 && !lastSpokenText.isEmpty {
+            if lastSpokenText.contains(clean) && clean.count >= 6 {
                 NSLog("PREET-VOICE rejected speaker echo: %@", clean)
                 return true
             }
             let spokenWords = Set(lastSpokenText.split(separator: " ").map { String($0) })
             let heardWords = clean.split(separator: " ").map { String($0) }
-            if heardWords.count >= 2 {
+            if heardWords.count >= 3 {
                 let overlap = heardWords.filter { spokenWords.contains($0) }.count
-                if Double(overlap) / Double(heardWords.count) >= 0.65 {
+                if Double(overlap) / Double(heardWords.count) >= 0.78 {
                     NSLog("PREET-VOICE rejected word-overlap echo: %@", clean)
                     return true
                 }
@@ -508,15 +504,14 @@ final class PreetVoiceBridge: NSObject, AVSpeechSynthesizerDelegate {
             emitToWeb(event: "voiceTimeout", payload: ["reason": "no_audio_format"])
             return
         }
+        // Always stream microphone audio directly into SFSpeechAudioBufferRecognitionRequest so soft/fast speech is never gated out!
         var lastLevelEmit = Date.distantPast
-        var noiseFloor = 0.004
-        var hangoverFrames = 0
         var prevIn: Float = 0
         var prevOut: Float = 0
-        var preRollBuffers: [AVAudioPCMBuffer] = []
 
         inputNode.installTap(onBus: 0, bufferSize: 1024, format: format) { [weak self] buffer, _ in
             guard let self = self else { return }
+            request.append(buffer)
             guard let ch = buffer.floatChannelData?[0] else { return }
             let count = Int(buffer.frameLength)
             var sq: Double = 0
@@ -529,32 +524,11 @@ final class PreetVoiceBridge: NSObject, AVSpeechSynthesizerDelegate {
                 sq += Double(y * y)
             }
             let rawRms = count > 0 ? sqrt(sq / Double(count)) : 0.0
-            if rawRms < noiseFloor * 2.0 {
-                noiseFloor = noiseFloor * 0.95 + rawRms * 0.05
-            }
-            let gateThresh = max(0.0032, min(0.020, noiseFloor * 1.55))
-            if rawRms >= gateThresh {
-                hangoverFrames = 24
-                self.speechActiveFrames += 1
-                if !self.speechGateOpened {
+            if rawRms >= 0.0012 {
+                DispatchQueue.main.async {
+                    self.speechActiveFrames += 1
                     self.speechGateOpened = true
-                    for oldBuf in preRollBuffers { request.append(oldBuf) }
-                    preRollBuffers.removeAll()
                 }
-            } else if hangoverFrames > 0 {
-                hangoverFrames -= 1
-            }
-            if !self.speechGateOpened {
-                if let copy = AVAudioPCMBuffer(pcmFormat: buffer.format, frameCapacity: buffer.frameLength) {
-                    copy.frameLength = buffer.frameLength
-                    if let src = buffer.floatChannelData?[0], let dst = copy.floatChannelData?[0] {
-                        memcpy(dst, src, Int(buffer.frameLength) * MemoryLayout<Float>.size)
-                    }
-                    preRollBuffers.append(copy)
-                    if preRollBuffers.count > 12 { preRollBuffers.removeFirst() }
-                }
-            } else {
-                request.append(buffer)
             }
             let feat = self.extractFeatures(samples: ch, count: count)
             if !feat.isEmpty && self.featureSamples.count < 120 {
@@ -562,7 +536,7 @@ final class PreetVoiceBridge: NSObject, AVSpeechSynthesizerDelegate {
             }
             if Date().timeIntervalSince(lastLevelEmit) > 0.08 {
                 lastLevelEmit = Date()
-                let visualLevel = hangoverFrames > 0 ? min(1.0, rawRms * 9.0) : min(0.06, rawRms * 1.8)
+                let visualLevel = min(1.0, rawRms * 10.0)
                 self.emitToWeb(event: "audioLevel", payload: ["level": visualLevel])
             }
         }
@@ -615,7 +589,13 @@ final class PreetVoiceBridge: NSObject, AVSpeechSynthesizerDelegate {
                     let lowErr = errDesc.lowercased()
                     if self.preferOnDeviceSpeech && (lowErr.contains("on-device") || lowErr.contains("asset") || lowErr.contains("unavailable") || lowErr.contains("siri")) {
                         self.preferOnDeviceSpeech = false
-                        NSLog("PREET-VOICE falling back from strict on-device speech mode: %@", errDesc)
+                        NSLog("PREET-VOICE falling back from strict on-device speech mode and restarting: %@", errDesc)
+                        self.teardownListeningEngine(resetEngine: true)
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
+                            let newGen = self.sessionGeneration
+                            self.beginAudioSession(generation: newGen, retryOnFail: false)
+                        }
+                        return
                     } else if !errDesc.contains("Empty recognition") && !errDesc.contains("Retry") && !errDesc.contains("No speech") {
                         NSLog("PREET-VOICE recognitionTask ended: %@", errDesc)
                     }
@@ -1390,21 +1370,25 @@ final class PreetAppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate,
     }
 
     private func detectAndSyncMacPermissions() {
-        if AVCaptureDevice.authorizationStatus(for: .audio) == .notDetermined {
+        let micStatus = AVCaptureDevice.authorizationStatus(for: .audio)
+        let speechStatus = SFSpeechRecognizer.authorizationStatus()
+        if micStatus == .notDetermined {
             AVCaptureDevice.requestAccess(for: .audio) { [weak self] _ in
                 DispatchQueue.main.async { self?.detectAndSyncMacPermissions() }
             }
         }
-        if SFSpeechRecognizer.authorizationStatus() == .notDetermined {
+        if speechStatus == .notDetermined {
             SFSpeechRecognizer.requestAuthorization { [weak self] _ in
                 DispatchQueue.main.async { self?.detectAndSyncMacPermissions() }
             }
         }
-        let micOk = AVCaptureDevice.authorizationStatus(for: .audio) == .authorized
-        let speechOk = SFSpeechRecognizer.authorizationStatus() == .authorized
+        let micOk = micStatus == .authorized
+        let speechOk = speechStatus == .authorized
+        let micDenied = (micStatus == .denied || micStatus == .restricted || speechStatus == .denied || speechStatus == .restricted)
         let axOk = AXIsProcessTrusted()
         let statusPayload: [String: Any] = [
             "microphone": (micOk && speechOk),
+            "microphone_denied": micDenied,
             "mic_raw": micOk,
             "speech_raw": speechOk,
             "accessibility": axOk,

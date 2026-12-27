@@ -311,8 +311,52 @@
     /* Strictly Outside PREET Character Radius (Far-Left Numbered Search & Alerts Panel) */
     .overlay-panel {
       position: fixed; top: 72px; left: 20px; width: 310px; max-width: 84vw; max-height: 70vh;
-      overflow-y: auto; z-index: 28; border-radius: 18px; padding: 14px;
-      background: rgba(6, 17, 42, 0.94); border: 1px solid rgba(56, 226, 255, 0.48);
+      overflow-y: auto; z-index: 42; border-radius: 18px; padding: 14px;
+      background: rgba(6, 17, 42, 0.95); border: 1px solid rgba(56, 226, 255, 0.48);
+      backdrop-filter: blur(18px); box-shadow: 0 0 30px rgba(56, 226, 255, 0.22);
+      display: none; flex-direction: column; gap: 9px;
+    }
+
+    /* Symmetrical JARVIS Command-Center HUD Wings flanking PREET in Main Console */
+    .hud-wing {
+      position: fixed; top: 74px; bottom: 132px; width: 274px; z-index: 16;
+      display: flex; flex-direction: column; gap: 10px; pointer-events: auto;
+      transition: opacity 0.35s ease, transform 0.35s ease;
+    }
+    .hud-wing.left { left: 18px; }
+    .hud-wing.right { right: 18px; }
+    @media (max-width: 1020px) { .hud-wing { display: none; } }
+    body.fullscreen-pure:not(.items-shown) .hud-wing { opacity: 0; pointer-events: none; transform: translateY(-6px); }
+    .hud-panel {
+      border-radius: 14px; padding: 10px 13px; position: relative; overflow: hidden;
+      background: linear-gradient(155deg, rgba(6, 18, 42, 0.72), rgba(4, 10, 26, 0.62));
+      border: 1px solid rgba(56, 226, 255, 0.30);
+      backdrop-filter: blur(16px); box-shadow: 0 10px 28px rgba(0, 0, 0, 0.38);
+      cursor: pointer; transition: border-color 0.2s, transform 0.16s;
+    }
+    .hud-panel:hover { border-color: var(--cyan); transform: translateY(-1px); }
+    .hud-panel::before {
+      content: ""; position: absolute; top: 0; left: 10px; right: 10px; height: 1.5px;
+      background: linear-gradient(90deg, transparent, rgba(56, 226, 255, 0.75), transparent);
+    }
+    .hud-phead {
+      font-size: 10px; font-weight: 800; letter-spacing: 1.4px; color: var(--cyan);
+      text-transform: uppercase; margin-bottom: 6px; display: flex; justify-content: space-between;
+    }
+    .hud-row {
+      display: flex; justify-content: space-between; align-items: center; font-size: 11.5px;
+      color: var(--muted); margin: 3.5px 0; gap: 8px;
+    }
+    .hud-val { color: #e6f6ff; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .hud-bar { width: 100%; height: 4px; border-radius: 99px; background: rgba(255,255,255,0.08); overflow: hidden; margin-bottom: 4px; }
+    .hud-bar > div { height: 100%; background: linear-gradient(90deg, #38bdf8, #4ade80); border-radius: 99px; transition: width 0.45s ease; }
+    .hud-log-line {
+      font-size: 10.5px; color: #cfe9ff; padding: 3px 6px; margin-top: 3px;
+      border-left: 2px solid rgba(56, 226, 255, 0.55); background: rgba(10, 26, 56, 0.55);
+      border-radius: 0 5px 5px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    @keyframes hudRadarSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+    .hud-radar-sweep { transform-origin: 32px 32px; animation: hudRadarSpin 4s linear infinite; }
       backdrop-filter: blur(18px); box-shadow: 0 0 30px rgba(56, 226, 255, 0.16);
       display: none; flex-direction: column; gap: 9px;
     }
@@ -366,6 +410,84 @@
   <button class="corner-notif-btn" onclick="openNotificationsPanel()" title="Notifications">🔔 Notifications <span id="notifBadge" class="notif-badge">0</span></button>
   <button class="corner-settings-btn" onclick="openSettings('hub')" title="Settings">⚙️ Settings</button>
   <button id="cornerDockBtn" class="corner-blast-btn" title="Cyber Eye: Tap to Show/Hide Desktop Items • Drag anywhere"></button>
+
+  <!-- Symmetrical JARVIS Command Center Left & Right Wings around PREET -->
+  <div class="hud-wing left">
+    <div class="hud-panel" onclick="openSettings('userinfo')">
+      <div class="hud-phead"><span>COMMAND CLOCK &amp; POWER</span><span id="hudClockTime" style="color:var(--green)">--:--</span></div>
+      <div style="display:flex;align-items:center;gap:10px">
+        <svg width="48" height="48" viewBox="0 0 60 60" style="flex-shrink:0">
+          <circle cx="30" cy="30" r="24" stroke="rgba(126,226,255,0.16)" stroke-width="5" fill="none"/>
+          <circle id="idxBatArc" cx="30" cy="30" r="24" stroke="#4ade80" stroke-width="5" fill="none" stroke-linecap="round"
+            stroke-dasharray="150.8" stroke-dashoffset="30" transform="rotate(-90 30 30)" style="transition:stroke-dashoffset 0.6s ease"/>
+          <text id="idxBatTxt" x="30" y="34" text-anchor="middle" fill="#ebf6ff" font-size="11.5" font-weight="700">--%</text>
+        </svg>
+        <div style="min-width:0;flex:1">
+          <div id="hudDateStr" style="font-size:11px;font-weight:700;color:#fff">LOADING...</div>
+          <div id="hudHostStr" style="font-size:10.5px;color:var(--cyan);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px">System Initializing...</div>
+          <div id="hudUptimeStr" style="font-size:10px;color:var(--muted);margin-top:2px">Uptime: --</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="hud-panel" onclick="openSettings('userinfo')">
+      <div class="hud-phead"><span>HARDWARE &amp; THERMAL</span><span id="idxTempVal" style="color:#4ade80">--</span></div>
+      <div class="hud-row"><span>Processor</span><span id="idxCpuName" class="hud-val">--</span></div>
+      <div class="hud-row"><span>CPU Load</span><span id="idxCpuVal" class="hud-val">--%</span></div>
+      <div class="hud-bar"><div id="idxCpuBar" style="width:0%"></div></div>
+      <svg width="100%" height="26" viewBox="0 0 220 26" preserveAspectRatio="none" style="display:block;margin:2px 0 4px;background:rgba(4,12,30,0.45);border-radius:6px">
+        <polyline id="idxCpuWave" fill="none" stroke="#38e2ff" stroke-width="1.6" points="0,20 220,20"/>
+      </svg>
+      <div class="hud-row"><span>RAM</span><span id="idxRamVal" class="hud-val">--</span></div>
+      <div class="hud-bar"><div id="idxRamBar" style="width:0%"></div></div>
+      <div class="hud-row"><span>GPU</span><span id="idxGpuVal" class="hud-val">--</span></div>
+      <div class="hud-row"><span>Storage Free</span><span id="idxDiskVal" class="hud-val">--</span></div>
+    </div>
+
+    <div class="hud-panel" onclick="openSettings('devices')">
+      <div class="hud-phead"><span>DEVICE LINK MATRIX</span><span id="idxSonamState" style="color:var(--amber)">STANDBY</span></div>
+      <div class="hud-row"><span>Primary Node</span><span id="idxHostNode" class="hud-val">PREET</span></div>
+      <div class="hud-row"><span>SONAM Phone</span><span id="idxSonamInfo" class="hud-val">Not Connected</span></div>
+    </div>
+  </div>
+
+  <div class="hud-wing right">
+    <div class="hud-panel" onclick="openNotificationsPanel()">
+      <div class="hud-phead"><span>SECURITY &amp; DIAGNOSTICS</span><span id="idxSecBadge" style="color:var(--green)">CLEAN</span></div>
+      <div class="hud-row"><span>Processes</span><span id="idxProcVal" class="hud-val">--</span></div>
+      <div class="hud-row"><span>Heavy / Alert</span><span id="idxHeavyVal" class="hud-val">--</span></div>
+      <div class="hud-row"><span>Core Engine</span><span class="hud-val" style="color:var(--green)">Offline Ready</span></div>
+      <div class="hud-row"><span>Notifications</span><span id="idxNotifVal" class="hud-val">0 Unread</span></div>
+    </div>
+
+    <div class="hud-panel" onclick="openSettings('voice')">
+      <div class="hud-phead"><span>OPERATIONS &amp; ACTIVITY</span><span id="idxRemVal" style="color:var(--cyan)">0 Due</span></div>
+      <div class="hud-row"><span>Next Reminder</span><span id="idxNextRem" class="hud-val">All clear</span></div>
+      <div id="idxCmdList">
+        <div class="hud-log-line">› Listening offline ready...</div>
+      </div>
+    </div>
+
+    <div class="hud-panel" onclick="toggleMic()">
+      <div class="hud-phead"><span>NEURAL RADAR &amp; VOICE</span><span id="idxVoiceMode" style="color:var(--cyan)">READY</span></div>
+      <div style="display:flex;align-items:center;gap:12px">
+        <svg width="64" height="64" viewBox="0 0 64 64" style="flex-shrink:0">
+          <circle cx="32" cy="32" r="29" stroke="rgba(56,226,255,0.22)" stroke-width="1" fill="rgba(4,12,30,0.65)"/>
+          <circle cx="32" cy="32" r="18" stroke="rgba(56,226,255,0.18)" stroke-width="1" stroke-dasharray="3 3" fill="none"/>
+          <g class="hud-radar-sweep">
+            <path d="M32,32 L32,3 A29,29 0 0,1 58,18 Z" fill="rgba(56,226,255,0.22)"/>
+            <line x1="32" y1="32" x2="32" y2="3" stroke="#38e2ff" stroke-width="1.5"/>
+          </g>
+          <circle cx="32" cy="32" r="2.6" fill="#4ade80"/>
+          <circle id="idxRadarDot" cx="46" cy="18" r="2.8" fill="#7ee2ff" opacity="0.25"/>
+        </svg>
+        <div style="min-width:0;flex:1">
+          <div class="hud-row"><span>Mic Input</span><span id="idxMicStat" class="hud-val" style="color:var(--green)">Auto</span></div>
+          <div class="hud-row"><span>Tap or Speak</span><span class="hud-val" style="color:var(--cyan)">Active</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <aside id="overlayPanel" class="overlay-panel">
     <div style="display:flex;justify-content:space-between;align-items:center">
@@ -772,11 +894,14 @@
         if (document.getElementById("settingsView").classList.contains("open") && appState.activeTab === "voice") renderSettingsTab();
       } else if (event === "osPermissionsDetected" && payload) {
         appState.osPermissions = payload;
-        for (const k of ["microphone", "accessibility", "system_control"]) {
-          if (typeof payload[k] === "boolean") appState.permissions[k] = payload[k] ? "allowed" : "denied";
-        }
+        appState.permissions.microphone = payload.microphone_denied ? "denied" : "allowed";
+        appState.permissions.accessibility = payload.accessibility ? "allowed" : "pending";
+        appState.permissions.system_control = "allowed";
         renderPermRows("obPermList");
         if (document.getElementById("settingsView").classList.contains("open") && appState.activeTab === "permissions") renderSettingsTab();
+        if (!payload.microphone_denied && appState.config?.continuous_mic !== false && appState.mode === "idle" && !processingBusy) {
+          scheduleContinuousListen(250);
+        }
       } else if (event === "micAuthUpdated" && payload?.granted) {
         if (appState.permissions.microphone !== "allowed") {
           appState.permissions = await api("/permissions", { method: "PUT", body: JSON.stringify({ microphone: "allowed" }) });
@@ -826,16 +951,8 @@
       const low = rawText.toLowerCase().trim();
       const wakeRegex = /\b(preet|hey\s+preet|ok\s+preet|hi\s+preet|hello\s+preet|preeth|prieth|prit|prite|pree|pret|brett|bret|brit|pete|priest|preeti|priti)\b/;
       if (inputSource === "voice") {
-        const withinFollowup = (Date.now() - appState.lastCommandAt) <= 60000;
-        if (!appState.manualMicTap && !withinFollowup && !wakeRegex.test(low)) {
-          showCaption("Say 'PREET' to give a command...");
-          scheduleContinuousListen(450);
-          return;
-        }
-        appState.manualMicTap = false;
-      }
-      if (appState.standby) {
-        if (!wakeRegex.test(low) && inputSource === "voice") {
+        // When user is actively conversing (not in long-idle standby), run spoken commands directly without blocking every turn on "PREET"
+        if (appState.standby && !appState.manualMicTap && !wakeRegex.test(low)) {
           showCaption("Idle: Say 'PREET' to wake me.");
           scheduleContinuousListen(450);
           return;
@@ -1943,7 +2060,116 @@
       onMove: (x, y) => updateCompConfig({ dock_btn: { x, y } }),
     });
 
+    const cpuHist = [12, 16, 14, 18, 15, 19, 17, 21, 18, 20, 16, 15, 18, 17];
+    async function refreshMainHudReports() {
+      try {
+        const now = new Date();
+        const ck = document.getElementById("hudClockTime");
+        const dt = document.getElementById("hudDateStr");
+        if (ck) ck.textContent = now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+        if (dt) dt.textContent = now.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" }).toUpperCase();
+
+        const rep = await api("/desktop-report");
+        const si = rep.system || {};
+        const dev = si.device || {};
+        const os = si.os || {};
+        const cpu = si.processor || {};
+        const mem = si.memory || {};
+        const gpu = si.graphics || {};
+        const stor = si.storage || {};
+        const bat = si.battery;
+        const perf = si.performance || {};
+        const sec = rep.security || {};
+        const notifs = rep.notifications || {};
+
+        const hs = document.getElementById("hudHostStr");
+        const up = document.getElementById("hudUptimeStr");
+        if (hs) hs.textContent = `${dev.manufacturer || ""} ${dev.model || ""} • ${os.system || ""} ${os.version || ""}`;
+        if (up) up.textContent = `Uptime: ${perf.uptime || "--"}`;
+
+        if (bat && typeof bat === "object") {
+          const bp = Math.max(0, Math.min(100, Number(bat.percent || 0)));
+          const arc = document.getElementById("idxBatArc");
+          const txt = document.getElementById("idxBatTxt");
+          if (arc) {
+            arc.style.strokeDashoffset = String((150.8 * (1 - bp / 100)).toFixed(1));
+            arc.style.stroke = bp > 25 ? "#4ade80" : "#f43f5e";
+          }
+          if (txt) txt.textContent = `${bp}%`;
+        }
+
+        const tv = document.getElementById("idxTempVal");
+        const cn = document.getElementById("idxCpuName");
+        const cv = document.getElementById("idxCpuVal");
+        const cb = document.getElementById("idxCpuBar");
+        const cpuPct = typeof cpu.usage_percent === "number" ? cpu.usage_percent : 12;
+        if (tv) tv.textContent = perf.cpu_temperature || "Nominal";
+        if (cn) cn.textContent = String(cpu.name || "Processor").replace(/\(R\)|\(TM\)|CPU\s*@.*$/gi, "").trim();
+        if (cv) cv.textContent = typeof cpu.usage_percent === "number" ? `${cpu.usage_percent}%` : "--%";
+        if (cb) cb.style.width = Math.min(100, cpuPct) + "%";
+
+        cpuHist.push(cpuPct);
+        if (cpuHist.length > 22) cpuHist.shift();
+        const wave = document.getElementById("idxCpuWave");
+        if (wave) {
+          const pts = cpuHist.map((v, i) => `${Math.round((i / (cpuHist.length - 1)) * 220)},${Math.max(2, Math.min(24, Math.round(24 - (v / 100) * 20)))}`).join(" ");
+          wave.setAttribute("points", pts);
+        }
+
+        const rv = document.getElementById("idxRamVal");
+        const rb = document.getElementById("idxRamBar");
+        const gv = document.getElementById("idxGpuVal");
+        const dv = document.getElementById("idxDiskVal");
+        if (rv) rv.textContent = `${mem.used_gb ?? "?"} / ${mem.total_gb ?? "?"} GB`;
+        if (rb) rb.style.width = Math.min(100, Number(mem.used_percent || 0)) + "%";
+        const gTxt = typeof gpu === "object" ? String((gpu.gpus || ["GPU"])[0]).replace(/\s+(Graphics|Series)\b/gi, "") : String(gpu || "--");
+        if (gv) gv.textContent = gTxt;
+        if (dv) dv.textContent = `${stor.free_gb ?? "?"} / ${stor.total_gb ?? "?"} GB`;
+
+        const sonam = (rep.devices || []).find(d => (d.node_role || "").toLowerCase() === "sonam" || d.platform === "android");
+        const ss = document.getElementById("idxSonamState");
+        const siEl = document.getElementById("idxSonamInfo");
+        const rDot = document.getElementById("idxRadarDot");
+        if (sonam && sonam.is_online) {
+          if (ss) { ss.textContent = "CONNECTED"; ss.style.color = "var(--green)"; }
+          if (siEl) siEl.textContent = `${sonam.label || "SONAM"} (${sonam.battery_pct >= 0 ? sonam.battery_pct + "%" : "OK"})`;
+          if (rDot) rDot.setAttribute("opacity", "1");
+        } else {
+          if (ss) { ss.textContent = "OFFLINE"; ss.style.color = "var(--amber)"; }
+          if (siEl) siEl.textContent = "Not Connected";
+          if (rDot) rDot.setAttribute("opacity", "0.2");
+        }
+
+        const sb = document.getElementById("idxSecBadge");
+        const pv = document.getElementById("idxProcVal");
+        const hv = document.getElementById("idxHeavyVal");
+        const nv = document.getElementById("idxNotifVal");
+        const susp = Number(sec.suspicious_count || 0);
+        if (sb) { sb.textContent = susp > 0 ? `${susp} ALERT` : "CLEAN"; sb.style.color = susp > 0 ? "var(--red)" : "var(--green)"; }
+        if (pv) pv.textContent = `${sec.total_processes ?? "--"} Active`;
+        if (hv) hv.textContent = `${sec.heavy_count ?? 0} Heavy / ${sec.unusual_count ?? 0} Alert`;
+        const unread = (notifs.sonam_connected ? (notifs.sonam || []).length : 0) + (notifs.local || []).length;
+        if (nv) nv.textContent = `${unread} Unread`;
+
+        const rmv = document.getElementById("idxRemVal");
+        const nrm = document.getElementById("idxNextRem");
+        const cl = document.getElementById("idxCmdList");
+        if (rmv) rmv.textContent = `${rep.reminders_count ?? 0} Pending`;
+        if (nrm) nrm.textContent = rep.next_reminder || "All clear";
+        if (cl) {
+          const items = rep.recent_tasks || [];
+          cl.innerHTML = items.length
+            ? items.slice(0, 3).map(t => `<div class="hud-log-line">› ${escapeHtml(t.input)}</div>`).join("")
+            : `<div class="hud-log-line">› Listening offline ready...</div>`;
+        }
+        const vm = document.getElementById("idxVoiceMode");
+        if (vm) vm.textContent = String(appState.mode || "idle").toUpperCase();
+      } catch (e) {}
+    }
+    setInterval(refreshMainHudReports, 2400);
+
     bootStartup();
+    refreshMainHudReports();
   </script>
 </body>
 </html>

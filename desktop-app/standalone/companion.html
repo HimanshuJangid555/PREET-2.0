@@ -181,6 +181,9 @@
     <div class="row"><span>Processor</span><span id="tCpuName" class="val">--</span></div>
     <div class="row"><span>CPU Load</span><span id="tCpuVal" class="val">--%</span></div>
     <div class="bar"><div id="tCpuBar" style="width:0%"></div></div>
+    <svg width="100%" height="26" viewBox="0 0 220 26" preserveAspectRatio="none" style="display:block;margin:2px 0 6px;background:rgba(4,12,30,0.45);border-radius:6px">
+      <polyline id="compCpuWave" fill="none" stroke="#38e2ff" stroke-width="1.6" points="0,20 220,20"/>
+    </svg>
     <div class="row"><span>Memory (RAM)</span><span id="tRamVal" class="val">--</span></div>
     <div class="bar"><div id="tRamBar" style="width:0%"></div></div>
     <div class="row"><span>GPU</span><span id="tGpuVal" class="val">--</span></div>
@@ -443,6 +446,7 @@
     }, 1000);
 
     // Real OS Telemetry + Command Center Reports Poll (every 2.2s, pauses automatically when session locked)
+    const compCpuHist = [12, 16, 15, 19, 17, 21, 18, 16, 20, 17, 15, 18];
     async function refreshTelemetry() {
       if (engine.state.sessionLocked) return;
       try {
@@ -465,6 +469,12 @@
         const cpuPct = typeof cpu.usage_percent === "number" ? cpu.usage_percent : 0;
         document.getElementById("tCpuVal").textContent = typeof cpu.usage_percent === "number" ? `${cpu.usage_percent}%` : "Unavailable";
         document.getElementById("tCpuBar").style.width = Math.min(100, cpuPct) + "%";
+        compCpuHist.push(cpuPct);
+        if (compCpuHist.length > 22) compCpuHist.shift();
+        const cw = document.getElementById("compCpuWave");
+        if (cw) {
+          cw.setAttribute("points", compCpuHist.map((v, i) => `${Math.round((i / (compCpuHist.length - 1)) * 220)},${Math.max(2, Math.min(24, Math.round(24 - (v / 100) * 20)))}`).join(" "));
+        }
 
         const ramPct = typeof mem.used_percent === "number" ? mem.used_percent : 0;
         document.getElementById("tRamVal").textContent = `${mem.used_gb ?? "?"} / ${mem.total_gb ?? "?"} GB`;
