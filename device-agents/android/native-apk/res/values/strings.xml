@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">SONAM</string>
+    <string name="wallpaper_desc">Animated HJ · SONAM Holographic HUD Wallpaper</string>
+    <string name="accessibility_service_desc">Allows SONAM to perform slide, swipe, scroll, and lock-phone voice actions.</string>
+</resources>
