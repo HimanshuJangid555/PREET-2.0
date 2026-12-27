@@ -1544,7 +1544,7 @@ func executeAction(_ action: AgentAction) -> AgentResponse {
         let act = (action.parameters["action"]?.stringVal ?? "new_tab").lowercased()
         let runningNames = Set(NSWorkspace.shared.runningApplications.compactMap { $0.localizedName })
         let knownBrowsers = ["Google Chrome", "Safari", "Microsoft Edge", "Brave Browser", "Arc", "Firefox", "Vivaldi"]
-        var activeBrowser = knownBrowsers.first(where: { NSWorkspace.shared.frontmostApplication?.localizedName == $0 })
+        let activeBrowser = knownBrowsers.first(where: { NSWorkspace.shared.frontmostApplication?.localizedName == $0 })
             ?? knownBrowsers.first(where: { runningNames.contains($0) })
             ?? "Google Chrome"
         if act == "downloads" && !runningNames.contains(activeBrowser) {

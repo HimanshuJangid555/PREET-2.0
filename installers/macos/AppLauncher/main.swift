@@ -1022,7 +1022,7 @@ final class PreetAppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate,
             NSApp.activate(ignoringOtherApps: true)
         }
 
-        loadWhenReady(attempts: 30)
+        loadWhenReady(attempts: 48)
     }
 
     private func setupLockScreenObservers() {
@@ -1209,7 +1209,7 @@ final class PreetAppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate,
             quitCompletely()
         case "preetRetryCore":
             ensureCoreRunning()
-            loadWhenReady(attempts: 30)
+            loadWhenReady(attempts: 48)
         case "preetGetAudioDevices":
             voiceBridge.emitToWeb(event: "audioDevicesUpdated", payload: PreetAudioRouter.devicesJSON())
         case "preetSetAudioDevice":
