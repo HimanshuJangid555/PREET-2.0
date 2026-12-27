@@ -341,6 +341,13 @@ class PreetCoreRuntime:
 
     def trigger_desktop_lock(self, reason: str = "proximity_disconnect", node_id: str = "sonam-android") -> Dict[str, Any]:
         """Locks the local desktop immediately when proximity_auto_lock is enabled and a paired node disconnects."""
+        import time as _t
+        now_m = _t.monotonic()
+        last_m = getattr(self, "_last_auto_lock_ts", None)
+        if "proximity" in reason or "disconnected" in reason or "far_rssi" in reason:
+            if last_m is not None and (now_m - last_m) < 60.0:
+                return {"locked": False, "message": "Auto-lock cooldown active", "reason": reason}
+            self._last_auto_lock_ts = now_m
         self.log_proximity_event(node_id, "sonam", "auto_lock_triggered", detail=reason)
         self.push_companion_event("proximity_locked", {"node_id": node_id, "reason": reason})
         from schemas.contracts import TypedAction
@@ -360,8 +367,9 @@ class PreetCoreRuntime:
         resp = self.gateway.execute_action(act)
         return {"locked": resp.status == "succeeded", "message": resp.message, "reason": reason}
 
-    def check_proximity_and_links(self, max_stale_sec: int = 15) -> Dict[str, Any]:
+    def check_proximity_and_links(self, max_stale_sec: int = 30) -> Dict[str, Any]:
         """Checks paired remote devices & Bluetooth link state; emits link_lost and auto-locks if enabled."""
+        import datetime as _dt
         toggles = self.get_feature_toggles()
         lost = self.devices.mark_stale_peers_offline(max_stale_sec=max_stale_sec)
         bt_devices = self.get_nearby_bluetooth_devices() if any(d.get("bt_name") for d in self.devices.list_devices()) else []
@@ -373,12 +381,23 @@ class PreetCoreRuntime:
                     return conn_flag
             return None
 
+        def _has_fresh_lan_hb(dev: Dict[str, Any]) -> bool:
+            hb_raw = str(dev.get("last_heartbeat_at") or "").strip()
+            ep = str(dev.get("endpoint_url") or "").strip()
+            if not hb_raw or not ep:
+                return False
+            try:
+                hb_dt = _dt.datetime.fromisoformat(hb_raw.replace("Z", "+00:00"))
+                return (_dt.datetime.now(_dt.timezone.utc) - hb_dt).total_seconds() < max_stale_sec
+            except Exception:
+                return False
+
         for d in self.devices.list_devices():
             bt_nm = str(d.get("bt_name") or "").strip().lower()
             if not bt_nm or d.get("trust_state") != "active":
                 continue
             bt_conn = _bt_state_for(bt_nm)
-            if d.get("is_online") and bt_conn is False:
+            if d.get("is_online") and bt_conn is False and not _has_fresh_lan_hb(d):
                 self.devices.disconnect_device(d["device_id"])
                 d["is_online"] = False
                 if d not in lost:
@@ -1670,7 +1689,7 @@ def _proximity_watchdog(runtime: PreetCoreRuntime) -> None:
     import time as _time
     while True:
         try:
-            runtime.check_proximity_and_links(max_stale_sec=15)
+            runtime.check_proximity_and_links(max_stale_sec=30)
         except Exception:
             pass
         _time.sleep(3)
